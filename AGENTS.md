@@ -48,7 +48,13 @@ Tout le développement est réalisé directement sur `main`. Ne pas créer de br
 - Ne jamais effectuer de force push, de reset destructif ou d'écrasement de fichiers pour résoudre un conflit.
 - Ne pas modifier le nom d'une fonction, une interface ou un format de données partagé sans vérifier les conséquences sur les autres modules.
 
-Ne pas effectuer de commit ou de push sans autorisation explicite ou autorisation préalable couvrant ces opérations. Si l'accès GitHub ou l'environnement ne permet pas une synchronisation, fournir les fichiers ou modifications à intégrer et indiquer clairement que la sauvegarde reste à effectuer.
+Dans les sessions de Grégoire, son assistant doit disposer d'une autorisation explicite ou préalable pour effectuer un commit ou un push. Si la synchronisation est impossible, indiquer l'état local et les fichiers à intégrer.
+
+### Règle permanente pour l’assistant d’Anaëlle
+
+Anaëlle sélectionne elle-même les fichiers à publier, crée ses commits et les pousse sur GitHub. Pendant toute la durée du projet, son assistant ne doit jamais exécuter `git add`, `git commit` ou `git push`, ni effectuer les opérations équivalentes par une autre interface. Il ne doit jamais modifier la configuration Git ou les informations d’auteur, ni créer de branche secondaire.
+
+L’assistant peut consulter GitHub, récupérer les changements de `main` sans écraser les modifications locales, modifier les fichiers locaux, exécuter les tests et mettre à jour `PROJECT_CONTEXT.md`. À la fin de chaque tâche, il indique les fichiers créés ou modifiés, les résultats des tests, l’état de la sauvegarde et un message de commit court et explicite. Cette règle concerne l’assistant d’Anaëlle. Grégoire reste libre de définir les modalités de publication avec son propre assistant dans le respect des règles communes du dépôt.
 
 ## 5. Mise à jour obligatoire de PROJECT_CONTEXT.md
 
@@ -251,9 +257,9 @@ Conserver dans `PROJECT_CONTEXT.md` les explications, résultats, références e
 2. Exécuter les tests possibles et noter les résultats réels.
 3. Actualiser la synthèse et ajouter une entrée détaillée dans `PROJECT_CONTEXT.md`.
 4. Vérifier que les contributions précédentes ont été conservées.
-5. Synchroniser les modifications sur `main` avec l'autorisation nécessaire, sans écraser le travail de l'autre membre.
+5. Pour les sessions d’Anaëlle, lui laisser la sélection et la publication des modifications selon la règle de la section 4. Les deux membres veillent à conserver les contributions déjà présentes sur `main`.
 6. Indiquer clairement les éléments terminés, non testés ou bloqués, et les prochaines étapes.
-7. Confirmer l'état réel de la sauvegarde : local uniquement, commit effectué ou push vérifié sur GitHub.
+7. Confirmer où le travail est sauvegardé. Pour les sessions d’Anaëlle, lister les fichiers créés ou modifiés, donner les résultats des tests et proposer un message de commit.
 
 Une tâche ne peut pas être déclarée entièrement terminée tant que son travail, sa documentation et son statut de validation ne sont pas sauvegardés. Si la synchronisation n'est pas possible, le signaler explicitement et fournir les éléments à intégrer.
 
