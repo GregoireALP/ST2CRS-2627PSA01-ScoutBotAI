@@ -25,6 +25,7 @@ Message du coach → critères JSON ou relance → validation Pydantic → filtr
 | `AGENTS.md`, `PROJECT_CONTEXT.md` | Règles communes et mémoire du projet |
 | `TASK_jointure.md`, `src/data/join_players.py` | Spécification initiale et implémentation de la jointure |
 | `src/criteria_schema.py`, `tests/test_criteria_schema.py` | Contrat de critères Pydantic, contrôles du catalogue, fonctions d’affinage et tests unitaires |
+| `data/training/extraction/README.md`, `data/training/extraction/seeds_extraction.jsonl` | Protocole d’annotation et premiers dialogues écrits par Anaëlle |
 | `data/manual/manual_matches.csv` | Quatre correspondances validées, par nom et club EA FC puis identifiant Transfermarkt |
 | `data/raw/` | Quatre CSV sources versionnés |
 | `data/processed/players.parquet`, `data/processed/to_review.csv` | Export joint et liste de cas à examiner, versionnés |
@@ -49,6 +50,14 @@ Le Parquet final vérifié le 15 décembre comporte **804 lignes et 68 colonnes*
 ## 6. Modèles et entraînement prévus
 
 La V2 privilégie Qwen2.5-1.5B-Instruct pour le test QLoRA sur Colab T4, avec Llama 3.2 3B-Instruct en alternative. QLoRA prévoit une base quantifiée en 4 bits et l'entraînement d'adaptateurs de faible rang. Le corpus d'extraction part de 5 à 10 exemples écrits par membre et vise environ 2 000 exemples d'entraînement et 300 de test. Documenter la génération, valider le JSON, relire des échantillons, séparer les variantes d'un même exemple entre partitions et conserver un test indépendant. Le corpus tactique vise une trentaine de fiches sourcées et relues, indexées par embeddings multilingues et métadonnées. GMM par poste et PCA/UMAP sont prévus pour les archétypes. Le fine-tuning de la rédaction reste optionnel selon le calendrier.
+
+### Préparation du corpus d’extraction
+
+Le [guide du dataset](data/training/extraction/README.md) fixe le format de travail. Le fichier `seeds_extraction.jsonl` contient un dialogue par ligne en UTF-8. Chaque tour contient la demande `user`, la cible `target` conforme à `CriteriaRequest` et, si nécessaire, la relance à garder dans le contexte `reply`. `family_id` unit un scénario et ses variantes. `split` est attribué au niveau de la famille avant génération ou découpage par tour. `source` documente l’auteur du texte, l’assistance à l’annotation et la validation humaine. Les cibles en attente restent exclues d’un futur export d’entraînement.
+
+Pour l’essai QLoRA, la proposition est de dériver un couple `prompt` / `completion` par tour. La complétion contient le JSON actuel. L’historique, les relances déjà affichées et la demande actuelle forment le contexte d’entrée. Le TP3 masque les jetons du contexte pour calculer la perte sur la réponse. Le TP4 sert de référence pour le transfert depuis un modèle préentraîné et l’évaluation sur des données séparées. La projection TRL et le gabarit Qwen restent à mettre en œuvre et à vérifier dans le notebook. [Format TRL](https://huggingface.co/docs/trl/dataset_formats) · [Qwen2.5-1.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct)
+
+Les variantes synthétiques seront proposées uniquement à partir de familles d’entraînement après confirmation du protocole académique. Un jeu de test indépendant sera réservé à l’évaluation, avec des formulations rédigées sans accès aux exemples de génération. Le guide précise les métadonnées, les contrôles de doublons et les vérifications humaines. La V2 rapporte que la procédure de génération est autorisée. Garder la trace de la confirmation du sujet, du fine-tuning proposé et du détail des usages d’IA autorisés et à déclarer.
 
 ## 7. Contrats d'interface
 
@@ -153,6 +162,8 @@ Les trois filtres stricts donnent cinq candidats dans le snapshot contrôlé. To
 
 Au début de l’implémentation du 15 décembre 2026, `main`, `origin/main` et GitHub pointent sur `5e2e38f`, qui publie la finalisation par Anaëlle de la jointure réalisée par Grégoire dans `1a94eea`. La base finale et le contrat sont validés par Anaëlle. Le contrat et ses fonctions de validation locales se trouvent en section 7. Le dialogue complet, l’extraction, le moteur de recommandation, le RAG, les archétypes et l’interface restent à faire.
 
+Au début de la préparation du corpus, le contrat et les tests sont publiés à `376c04b`. Les premiers dialogues manuels ont été rédigés par Anaëlle, leur annotation est proposée avec assistance et contrôlée contre le schéma et le catalogue. Le corpus est en cours de rédaction et de revue. Les variantes synthétiques, le test indépendant et l’essai QLoRA restent à préparer.
+
 La jointure automatique a été reproduite en mémoire et contrôlée le 15 décembre. Elle couvre 800 joueurs sur 806 (99,26 %). Après les quatre corrections validées par Anaëlle, la base couvre 804 joueurs (99,75 %) sans doublon d’identifiant. Les identifiants manuels sont contrôlés, les conventions de budget et de club sont validées, et Insigne et Laba restent dans `to_review.csv`.
 
 Anaëlle a validé l'initialisation le 14 décembre 2026. Le 15 décembre, elle a confirmé que les deux membres reprennent successivement le travail et interviennent sur tous les modules selon leurs disponibilités. L'organisation n'attribue aucun module à un membre de façon permanente. La confirmation académique du sujet et du protocole IA reste à consigner.
@@ -225,6 +236,18 @@ Anaëlle a validé l'initialisation le 14 décembre 2026. Le 15 décembre, elle 
 - Un contrôle supplémentaire utilise `load_catalogue()` sur les 804 lignes du Parquet et exécute les sept exemples de la section 7. Six tours sont traités, dont le tour hors sujet, et le tour « Plus jeune » produit la clarification attendue. Les deux `Rodri` sont proposés comme homonymes et les quatre alias validés lors de la jointure correspondent à leurs identifiants. Le code de recommandation et le dialogue complet restent à développer. La proposition initiale et le journal ont été préservés.
 - Travail sauvegardé localement sur la base de `5e2e38f`. Le seul ajout aux dépendances de projet est Pydantic v2. Les fichiers à publier sont `src/criteria_schema.py`, `tests/test_criteria_schema.py`, `requirements.txt`, `AGENTS.md` et `PROJECT_CONTEXT.md`. Anaëlle publiera le commit avec un Summary et une Description dans GitHub Desktop.
 
+### 15 décembre 2026 à 14 h 50 — Anaëlle — Format d’entraînement et premiers dialogues manuels
+
+- Anaëlle valide l’implémentation du contrat. `HEAD`, `origin/main` et GitHub correspondent à `376c04b`, publié par Anaëlle. Aucun commit ultérieur de Grégoire n’est présent sur `main`. Les 19 tests existants passent dans le venv Python 3.11.9 avec Pydantic 2.14.4. Consultation du contrat implémenté, des tests, de la V2, des consignes officielles et des TP3 et TP4.
+- Ajout du guide dans `data/training/extraction/README.md` et des premiers textes originaux d’Anaëlle dans `seeds_extraction.jsonl`. Les trois cibles initiales couvrent `recommend`, `similar` et `refine`. Les duels aériens de la première demande sont traduits en préférences de saut et de précision de la tête, complétées par les interceptions. Pour la seconde demande, le catalogue résout Vitinha de `Paris SG` à l’identifiant `487469`. La fusion supprime le plafond de 40 M€, ajoute l’âge maximal de 23 ans et conserve la référence.
+- Contrôles effectués avec `CriteriaRequest.model_validate_json`, `validate_catalogue` et `update_search` depuis le venv. Le dialogue du guide sur les deux Rodri déclenche la précision attendue et le second tour résout le joueur du Betis. L’exercice du guide est exclu des partitions. Le premier lancement du contrôle des métadonnées sous PowerShell a converti le prénom accentué du code transmis sur l’entrée standard. Le passage du flux en UTF-8 a permis de confirmer le contrôle. Aucune dépendance ajoutée et aucun entraînement exécuté.
+
+### 15 décembre 2026 à 14 h 53 — Anaëlle — Validation des six dialogues de départ
+
+- Anaëlle a rédigé quatre dialogues supplémentaires et confirmé l’ensemble des annotations avec assistance. Les six lignes de `seeds_extraction.jsonl` comportent neuf cibles et couvrent les six intentions. La provenance du texte, l’assistance à l’annotation et la relecture par Anaëlle sont indiquées pour chaque dialogue. Les six familles sont destinées à l’entraînement. Les ensembles de validation et de test indépendant restent à constituer.
+- La comparaison Dembélé/Saka conserve d’abord le nom d’Ousmane Dembélé et déclenche une relance pour le second joueur. Le tour suivant résout les ID `288230` et `433177`. La demande sur un bloc bas est annotée `tactical_advice` et celle sur un restaurant `out_of_scope`. Pour Rodri seul, le catalogue impose une clarification. Le deuxième tour résout l’ID `357565` à Manchester City. La relance est conservée dans `reply` comme contexte du dialogue, hors de la cible à apprendre.
+- Les neuf cibles passent le schéma Pydantic. Sept demandes sont exploitables après les contrôles du catalogue et deux déclenchent la relance attendue. Le test sur Vitinha confirme la conservation du joueur de référence et le retrait effectif du plafond au tour suivant. Les 19 tests existants du contrat continuent de passer. Le lot 50 exemples, le test indépendant et le notebook Colab restent à préparer. Aucune génération synthétique n’a été lancée. Les fichiers de cette tâche sont sauvegardés localement sur la base de `376c04b`.
+
 ## 10. Décisions et écarts documentaires
 
 - Le 15 décembre 2026, le binôme adopte le travail par relais avec accès à toutes les briques. La V2 envisageait une piste A pour les données et la recommandation, une piste B pour le LLM et l'interface, et des tâches communes. Cette répartition reste une référence historique du cadrage.
@@ -294,7 +317,7 @@ Versions utilisées lors du rejeu du 15 décembre. pandas 3.1.2, pyarrow 26.0.1,
 
 ## 14. Suite et transmission au binôme
 
-Le contrat de la section 7 et ses tests sont prêts à transmettre au binôme. La prochaine étape de la V2 est de préparer des exemples d’extraction écrits à la main à partir de ce contrat et des mini-fiches tactiques, puis d’éprouver le fine-tuning avec l’essai Colab de 50 exemples sur une époque. La validation académique du sujet et du protocole IA reste à consigner. Le moteur devra appliquer les filtres à `Position`, `Preferred foot`, `Age`, `League`, `Team` et `market_value_ref_eur` après résolution. Le dialogue persistant devra mémoriser les demandes incomplètes et n’enregistrer un état de recherche qu’après validation de sa structure et du catalogue.
+Le contrat de la section 7 et ses tests sont publiés. Les six dialogues approuvés d’Anaëlle couvrent ses premiers exemples de départ prévus par la V2. Compléter le lot avec les dialogues écrits par Grégoire, prévoir des familles de validation distinctes et un test indépendant, puis préparer environ 50 couples d’entraînement approuvés et le notebook pour l’essai d’une époque sur Colab. Les mini-fiches tactiques prévues par la V2 restent à préparer. La validation académique du sujet et du protocole IA reste à consigner. Le moteur devra appliquer les filtres à `Position`, `Preferred foot`, `Age`, `League`, `Team` et `market_value_ref_eur` après résolution. Le dialogue persistant devra mémoriser les demandes incomplètes et n’enregistrer un état de recherche qu’après validation de sa structure et du catalogue.
 
 ## 15. Références et éléments utiles au rapport
 
