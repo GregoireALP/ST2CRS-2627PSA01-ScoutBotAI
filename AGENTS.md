@@ -134,6 +134,19 @@ Ces technologies sont des choix de départ, pas une liste de composants déjà d
 
 Le code doit correspondre au niveau de deux étudiants en dernière année d'école d'ingénieurs en Data et Intelligence Artificielle. L'objectif est que les deux membres puissent comprendre, modifier et expliquer chaque partie du projet.
 
+ScoutBot est un projet académique de Master 2 Data & IA, pas un projet industriel. Ces principes s'appliquent à Codex, Claude et aux autres assistants pendant toutes les prochaines sessions :
+
+- Prendre les TP de la professeure comme référence de niveau, de méthodes et d'organisation. Préférer une solution simple, lisible et explicable à l'oral.
+- Limiter les fichiers, scripts et dossiers au strict nécessaire. Regrouper les fonctions liées lorsque cela reste lisible ; ne pas ajouter d'abstractions ou de contrôles disproportionnés.
+- Ne pas créer systématiquement de JSON de contrôle, de rapports intermédiaires, d'historiques ou de README. Réutiliser la documentation existante et conserver seulement les preuves nécessaires.
+- Garder les tests utiles au fonctionnement, aux données et à la reproductibilité, sans construire une infrastructure de tests industrielle.
+- Produire des notebooks pédagogiques en anglais simple, avec `we` et `our`, qui expliquent notre démarche et les résultats réellement observés.
+- Ne pas ajouter de fonctionnalité ou de mécanisme sans demande ou besoin concret justifié.
+- Conserver temporairement les seules sauvegardes et informations de relais réellement utiles. Supprimer les doublons devenus inutiles après vérification des dépendances, plutôt que les déplacer systématiquement dans une archive.
+- Une demande explicite de nettoyage autorise les suppressions ciblées concernées ; elle ne nécessite pas une seconde confirmation. Préserver les données gelées, la reproduction, la provenance, les validations humaines et l'historique Git.
+
+Le suivi dans `PROJECT_CONTEXT.md` reste obligatoire et proportionné à la tâche. Résumer les décisions, résultats et limites sans recopier les rapports ou multiplier les documents.
+
 - Privilégier les méthodes vues en cours et dans les TP. Consulter les notebooks disponibles avant d'introduire une méthode nouvelle et adapter les approches étudiées au projet.
 - Écrire du code simple, direct, lisible et organisé en étapes logiques.
 - Utiliser des noms de variables et de fonctions explicites, en cohérence avec les fichiers existants.

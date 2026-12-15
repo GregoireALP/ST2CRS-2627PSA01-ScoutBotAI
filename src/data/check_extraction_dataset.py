@@ -201,42 +201,6 @@ def compare_partitions(partitions):
     return matches
 
 
-def write_reviews(selected, partitions, records):
-    directory = FULL / "review"
-    directory.mkdir(exist_ok=True)
-    lookup = {row["id"]: row for rows in partitions.values() for row in rows}
-    outcomes = {record["id"]: record["outcome"] for record in records}
-    contexts = {}
-    for row in lookup.values():
-        active = None
-        pending = None
-        for index, turn in enumerate(row["turns"], 1):
-            context = {}
-            if active is not None:
-                context["active"] = active.model_dump(exclude_unset=True)
-            if pending is not None:
-                context["pending"] = pending
-            contexts[f"{row['id']}:{index}"] = json.dumps(context, ensure_ascii=False) if context else "—"
-            request = CriteriaRequest.model_validate(turn["target"])
-            if outcomes[f"{row['id']}:{index}"] == "passed":
-                active = update_search(active, request)
-                pending = None
-            else:
-                pending = turn["target"]
-    for subset in RATES:
-        items = [item for item in selected if item["subset"] == subset and not item["previously_reviewed"]]
-        lines = [f"# Our {subset} review", "", "We record our selected cases here and their approval status in decisions.jsonl. The context shows the last valid search and any pending request.", "",
-                 "| ID | Necessary context | Coach request | Annotated criteria |", "| --- | --- | --- | --- |"]
-        for item in items:
-            row = lookup[item["dialogue_id"]]
-            turn = row["turns"][item["turn_index"] - 1]
-            values = [item["id"], contexts[item["id"]], turn["user"], json.dumps(turn["target"], ensure_ascii=False)]
-            escaped = [value.replace("|", "&#124;").replace("\n", "<br>") for value in values]
-            lines.append("| " + " | ".join(escaped) + " |")
-        (directory / f"{subset}_review.md").write_text("\n".join(lines), encoding="utf-8")
-    write_json(directory / "required_reviews.json", selected)
-
-
 def diversity_summary(rows):
     positions = Counter()
     leagues = Counter()
@@ -308,7 +272,6 @@ def main():
                 subset = "test_synthetic" if record["split"] == "test" else record["split"]
                 selected_by_id.setdefault(identifier, dict(record, subset=subset, review_reasons=["changed_since_human_feedback"]))
         selected = sorted(selected_by_id.values(), key=lambda item: item["id"])
-    write_reviews(selected, partitions, records)
     hashes = {split: hashlib.sha256((FULL / f"{split}.jsonl").read_bytes()).hexdigest() for split in QUOTAS}
     decision_file = FULL / "review/decisions.jsonl"
     progress = review_progress(selected, read_jsonl(decision_file) if decision_file.exists() else [], hashes)
@@ -327,7 +290,6 @@ def main():
     report["human_feedback_scope"] = feedback.get("scope") if feedback else None
     report["environment"] = {"python": sys.version.split()[0], "packages": {name: version(name) for name in ("pandas", "pydantic", "rapidfuzz", "pyarrow")}}
     write_json(FULL / "quality_report.json", report)
-    write_json(FULL / "turn_checks.json", records)
     print(json.dumps({key: report[key] for key in ["status", "counts", "catalogue_outcomes", "stratified_sample_counts", "pending_review_count"]}, ensure_ascii=False))
 
 

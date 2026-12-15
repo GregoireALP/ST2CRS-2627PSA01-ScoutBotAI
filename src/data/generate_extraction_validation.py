@@ -1,5 +1,6 @@
 """Build our isolated validation candidates from catalogue samples and fresh wording banks."""
 
+import hashlib
 import json
 import random
 from collections import Counter
@@ -148,7 +149,9 @@ def build():
     people = catalogue.drop_duplicates('Name', keep=False).to_dict('records')
     clubs = catalogue[['Team','League']].drop_duplicates().to_dict('records')
     rows = []
+    input_hashes = {}
     for path in [ROOT / 'data/training/extraction/pilot_validation.jsonl', ROOT / 'data/training/extraction/incoming/validation_candidates.jsonl']:
+        input_hashes[path.relative_to(ROOT).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
         rows.extend(json.loads(line) for line in path.read_text(encoding='utf-8').splitlines() if line.strip())
     initial = Counter(turn['target']['intent'] for row in rows for turn in row['turns'])
     assert initial == Counter(recommend=4, similar=2, compare=2, refine=3, tactical_advice=1, out_of_scope=1), initial
@@ -315,6 +318,7 @@ def build():
     output.mkdir(parents=True,exist_ok=True)
     (output/'validation.jsonl').write_text(''.join(json.dumps(row,ensure_ascii=False)+'\n' for row in rows),encoding='utf-8')
     report = {
+        'input_sha256':input_hashes,
         'seed':SEED,'script':SCRIPT,'counts':dict(counts),'targets':sum(counts.values()),'dialogues':len(rows),
         'existing_targets':sum(initial.values()),'new_targets':sum(counts.values())-sum(initial.values()),
         'multi_turn_targets':multi_turn_targets,'multi_turn_target_share':multi_turn_share,

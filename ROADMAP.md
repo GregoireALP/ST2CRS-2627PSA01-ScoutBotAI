@@ -8,15 +8,9 @@ We completed our first QLoRA run with 50 training pairs and three validation tar
 
 ## Full extraction dataset
 
-Anaëlle approved our strategy and intent counts. Our [dataset plan](data/training/extraction/FULL_DATASET_PLAN.md) keeps 2,000 training targets, 240 validation targets and 300 primary test targets. Our [received-data review](data/training/extraction/incoming/README.md) proposes 40 core test candidates from 65 received messages. Human provenance and independence are confirmed; the 40-target human selection is now finalised with Stamina for Giroud, and 260 synthetic targets will complete the test with the updated intent counts in that review. We report human and synthetic performance separately. We count annotated turns, not conversations, and include the existing pilot data.
+Our [project README](README.md) groups the dataset protocol, provenance, source layout and first pilot results. Step 4 is complete, accepted and frozen at version 1.0: 2,000 training targets, 240 validation targets and 300 test targets, including 40 human and 260 synthetic. The initial review was collective; Anaëlle Pollart personally confirmed the final version. The manifest, decisions, correction patches and three replay snapshots remain available.
 
-1. We collect 18 additional reviewed dialogues prepared with ChatGPT assistance: 12 training dialogues and six validation dialogues. We retain the actual wording and annotation provenance.
-2. We reserve test families, collect 40 human test targets, about 20 per member, and generate the 260 synthetic test targets with separate roots and prompts. We freeze both test subsets before model selection and never use them for training generation or tuning.
-3. We implement a simple Python scenario generator and corpus checks, then prepare a small batch for human review. We keep our existing pilot unchanged.
-4. We combine catalogue-based scenarios with varied AI wording in reviewed batches. We record prompts, model identity, generation settings and human decisions.
-5. We apply automatic checks to every target, dialogue update, family assignment and duplicate check. We review stratified samples of synthetic data and every complex or flagged case. We accept batches only after their checks and required reviews pass, record the actual review scope and publish the remaining limitations.
-
-Step 4 status: complete, accepted and frozen at version 1.0. Counts are 2,000 training, 240 validation and 300 test targets, including 40 human and 260 synthetic. The initial review was collectively completed by Anaëlle Pollart and Grégoire. Anaëlle Pollart personally approved all 133 revised rows and confirmed the full initial scope. All 436 required decisions are recorded against current hashes, with zero pending corrections. dataset_manifest.json pins the five dataset files and the approval record. No data was regenerated during closure. Step 5 has not started and requires a separate explicit agreement. The current handoff is publication by Anaëlle and preservation of this frozen version.
+We have simplified the repository after completing this step. Obsolete review tables and redundant intermediate reports are removed. We keep one final quality report and the evidence needed to reproduce and verify the data. The next agreed handoff is preparation of step 5 from these frozen inputs; that step has not started and needs explicit agreement. Our final submission review remains planned below.
 
 ## Final code review and submission folder
 

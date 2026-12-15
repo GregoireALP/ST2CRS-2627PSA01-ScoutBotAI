@@ -3,6 +3,7 @@
 import hashlib
 import json
 import unittest
+from copy import deepcopy
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -103,18 +104,25 @@ class TestExtractionIntake(unittest.TestCase):
         with self.assertRaises(ClarificationNeeded) as error:
             validate_catalogue(CriteriaRequest.model_validate(row["turns"][0]["target"]), self.catalogue)
         self.assertEqual(error.exception.field, "players")
-        audit = json.loads((INCOMING / "audit.json").read_text(encoding="utf-8"))
+        manifest = json.loads((ROOT / "full/dataset_manifest.json").read_text(encoding="utf-8"))
         counts = {}
         for row in self.test:
             for turn in row["turns"]:
                 if turn["assessment"]["category"] == "core":
                     intent = turn["target"]["intent"]
                     counts[intent] = counts.get(intent, 0) + 1
-        self.assertEqual(counts, audit["core_intents"])
+        human_counts = {}
+        for row in read_rows("../full/test_human.jsonl"):
+            for turn in row["turns"]:
+                intent = turn["target"]["intent"]
+                human_counts[intent] = human_counts.get(intent, 0) + 1
+        self.assertEqual(counts, human_counts)
         self.assertEqual(sum(counts.values()), 40)
-        self.assertEqual(sum(audit["provisional_synthetic_test_needed"].values()), 260)
-        for name, digest in audit["protected_existing_sha256"].items():
-            self.assertEqual(hashlib.sha256((ROOT / name).read_bytes()).hexdigest(), digest)
+        self.assertEqual(manifest["synthetic_test_targets"], 260)
+        for split in ("train", "validation"):
+            report = json.loads((ROOT / f"full/{split}_generation.json").read_text(encoding="utf-8"))
+            for name, digest in report["input_sha256"].items():
+                self.assertEqual(hashlib.sha256((ROOT.parents[2] / name).read_bytes()).hexdigest(), digest)
 
     def test_test_candidates_are_rejected_by_pilot_reader(self):
         with self.assertRaises(ValueError):
@@ -143,8 +151,8 @@ class TestExtractionIntake(unittest.TestCase):
         rows = read_rows("validation_candidates.jsonl")
         examples = [p for row in rows for p in dialogue_examples(row, self.catalogue)]
         self.assertEqual(len(examples), 10)
-        old_rows = read_rows("validation_candidates_before_league_fix.jsonl")
-        request = old_rows[3]["turns"][0]["target"]
+        request = deepcopy(rows[3]["turns"][0]["target"])
+        request["filters"]["league"] = "Ligue 2"
         with self.assertRaises(ClarificationNeeded) as error:
             validate_catalogue(CriteriaRequest.model_validate(request), self.catalogue)
         self.assertEqual(error.exception.field, "filters.league")
@@ -165,8 +173,8 @@ class TestExtractionIntake(unittest.TestCase):
                 CriteriaRequest.model_validate(turn["target"])
         giroud = next(row for row in rows if row["id"] == "test-s1-16")
         self.assertEqual(giroud["turns"][0]["target"]["preferences"]["attributes"], ["Stamina"])
-        audit = json.loads((INCOMING / "audit.json").read_text(encoding="utf-8"))
-        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), audit["human_test_export"]["sha256"])
+        manifest = json.loads((ROOT / "full/dataset_manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), manifest["files_sha256"]["test_human.jsonl"])
 
 
 if __name__ == "__main__":

@@ -1,0 +1,117 @@
+# ScoutBot
+
+We are Anaëlle Pollart and Grégoire, two Master 2 Data & AI students at EFREI. We are building a football recruitment assistant for our Chatbots & Recommender Systems project.
+
+Our intended flow is coach request → structured criteria → player search and tactical explanation. We have completed the player database, the Pydantic contract, a first technical QLoRA trial and the frozen extraction dataset. The final fine-tuning, recommendation engine, tactical RAG and interface are not implemented yet. We work by relay, without permanent ownership of modules.
+
+## Setup and checks
+
+We use Python 3.11.9 and our existing project venv. Our local requirements cover data preparation and validation. GPU training dependencies belong to Colab, not the local environment.
+
+```powershell
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+.\venv\Scripts\python.exe -B -X utf8 -m src.data.check_extraction_dataset
+.\venv\Scripts\python.exe -B -X utf8 -m unittest discover -s tests
+```
+
+We install requirements only when needed. The checker verifies the frozen data, schema, catalogue references, dialogue updates, partitions and real review decisions. It updates one summary report. It does not recreate old review tables or write per-turn diagnostic reports.
+
+## Project files
+
+```text
+ScoutBot/
+  README.md
+  AGENTS.md, PROJECT_CONTEXT.md, ROADMAP.md
+  requirements.txt
+  src/
+    criteria_schema.py
+    extraction_pilot.py
+    data/
+      join_players.py
+      generate_extraction_train.py
+      generate_extraction_validation.py
+      extraction_review_corrections.py
+      check_extraction_dataset.py
+  data/
+    raw/                         original CSV sources
+    manual/                      confirmed identity matches
+    processed/                   player catalogue and unresolved join cases
+    training/extraction/
+      seeds_extraction.jsonl, train_synthetic.jsonl, pilot_validation.jsonl
+      incoming/                  source dialogues needed for provenance and reproduction
+      full/                      frozen datasets, manifest and summary reports
+        review/                  decisions, corrections and their original snapshots
+  notebooks/01_pilote_qlora.ipynb
+  results/pilot_20261215_173640/resultats.json
+  tests/                         schema, dialogue, corpus and correction tests
+```
+
+The venv, local course references and tool-managed runtime files stay outside our source-code submission. We keep the coordination files during development and prepare the final submission folder at the planned end-of-project review.
+
+## Player data and contract
+
+We join EA SPORTS FC 25 scouting attributes with the local Transfermarkt data. The processed catalogue contains 804 matched players and 68 columns, covering 804 of the 806 selected players. Insigne and Laba remain in to_review.csv. The four raw CSV files and confirmed manual matches are retained for reproduction. Detailed source dates and join decisions remain in PROJECT_CONTEXT.md.
+
+We use primary Position, EA FC Team and market_value_ref_eur, the last valuation available by 27 September 2024. The newer market value is supplementary dated information. Missing values stay missing. EA FC ratings are scouting assessments, not measured match statistics, and market values are estimates rather than guaranteed transfer prices.
+
+Our five-field contract in src/criteria_schema.py is authoritative:
+
+| Field | Meaning |
+| --- | --- |
+| intent | recommend, similar, compare, refine, tactical_advice or out_of_scope |
+| filters | Strict supported conditions such as position, age, budget, foot, club and league |
+| preferences | Attributes, preferred foot, PlayStyles and tactical context |
+| players | Spoken player references, later resolved to catalogue player_id values |
+| clarify | A missing or ambiguous supported field |
+
+Pydantic v2 rejects wrong types and unknown fields. During refinement, an omitted field is retained, a value replaces it and explicit null removes it. We check contradictions after merging. Unknown or ambiguous names need clarification; we never choose an identity arbitrarily. Tactical roles are context only, without an implemented ranking benefit. The recommender and persistent conversation system remain future work.
+
+## Frozen extraction dataset v1.0
+
+We count annotated coach turns rather than conversations. Each JSONL line contains a complete dialogue with id, family_id, split, source and turns. Each turn stores the original or explicitly corrected coach wording and its target JSON. Only the current target is supervised; previous targets and supplied clarification replies form the context. We preserve omitted fields and explicit nulls. The pilot checks loss masking on the JSON completion and end token.
+
+| Intent | Train | Validation | Test |
+| --- | ---: | ---: | ---: |
+| recommend | 600 | 60 | 75 |
+| similar | 350 | 40 | 50 |
+| compare | 300 | 40 | 50 |
+| refine | 450 | 60 | 65 |
+| tactical_advice | 150 | 20 | 30 |
+| out_of_scope | 150 | 20 | 30 |
+| Total | 2,000 | 240 | 300 |
+
+The test contains 40 human and 260 synthetic targets. We keep test_human.jsonl and test_synthetic.jsonl separately and also retain test.jsonl. We report the two scores separately and do not use test examples for training generation or tuning. Families and their paraphrases stay in one partition.
+
+The five datasets and their hashes are pinned by full/dataset_manifest.json. The final approver is Anaëlle Pollart. The initial review was collectively completed by Anaëlle and Grégoire. We reviewed stratified samples of 10% of synthetic train and 20% of synthetic validation and test, plus complex and corrected cases. The final 133 revised rows were personally approved by Anaëlle. The 436 versioned decisions are in full/review/decisions.jsonl, whose checksum is also pinned. We do not claim that all 2,540 rows were individually read. Batch acceptance is recorded in the manifest even when inherited per-row metadata still says pending individual review.
+
+The generator scripts refuse to overwrite this frozen version. A future revision needs an explicitly agreed new version preserving v1.0. The checker verifies data without regenerating it. We retain three original snapshots under review/history because the correction tests replay the recorded patches against them. Old rendered review tables and redundant intermediate reports are no longer needed: decisions, corrections, snapshots and final reports preserve the evidence.
+
+## Generation, provenance and limits
+
+Training preserves 68 existing targets and validation preserves 13. The original source dialogues in incoming/ and the pilot files are still used by the generators and tests. The two generation JSON reports record the seeds, source hashes and method. Corrections are applied from separate partition-specific patch files.
+
+We used two explicitly authorised Codex contexts without conversation history: one could read only training examples, the other only validation examples, plus the shared schema and catalogue. Neither received test examples. Their files were separated by instructions in a shared workspace, not by an OS sandbox. The exact Codex model identity is unknown. The agents wrote separate French wording banks, with 280 training and 126 validation roots, combined by seeded Python sampling. These are parameterised formulations, not thousands of independent free-form human requests.
+
+Anaëlle supplied additional ChatGPT dialogues and synthetic test requests from separate conversations, reporting GPT-6.2. That model identity is user-reported. The human test requests were written by Anaëlle and Grégoire without AI wording assistance or reuse of training variants. Annotation and pre-review assistance are declared separately. The original intake attachment checksum is de263652bd7a3bd119be4e51bc4c0e81b6b481ad8936ff4be796e8a0e15e6bc2. The supplied synthetic test wording is preserved in incoming/test_synthetic_received.jsonl; its explicit revisions are logged in full/test_corrections.jsonl. Collective and final review evidence, including unchanged-context checks, is grouped in review/human_feedback_summary.json.
+
+We preserve realistic catalogue values without guaranteeing a nonempty shortlist. We retained valid cross-position comparisons and unusual preferences as extraction tasks. Repeated short messages and parameterised wording remain limits. About 55.45% of training and 60.42% of validation targets belong to multi-turn dialogues. A lexical duplicate threshold cannot prove semantic independence. We have not measured final model quality yet.
+
+## First QLoRA trial
+
+Our technical notebook is notebooks/01_pilote_qlora.ipynb. The real exported results are in results/pilot_20261215_173640/resultats.json. We used Qwen2.5-1.5B-Instruct at revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306, NF4 4-bit quantization with FP16 computation, LoRA rank 8 and alpha 16 on q_proj/v_proj. The Colab run used a Tesla T4, 50 training pairs, three validation targets, one epoch, batch size 1, gradient accumulation 4 and learning rate 0.0001.
+
+The run completed 13 optimizer steps in 45.3939 seconds. Average training loss was 0.812792; final validation loss was 1.374118. All 112 adapter tensors changed during training and matched exactly after saving and reloading. The saved adapter contains 1,089,536 parameters. We verified completion-only loss masking on every pair. The displayed last training loss, 1.188500, differs from the epoch average. Validation token accuracy, 0.701154, measures predictions with the correct preceding tokens and is not complete extraction accuracy.
+
+| Metric on three validation targets | Before | After | Reloaded |
+| --- | ---: | ---: | ---: |
+| Schema-valid response | 1/3 | 1/3 | 1/3 |
+| Correct intent with valid schema | 1/3 | 1/3 | 1/3 |
+| Exact target JSON | 0/3 | 0/3 | 0/3 |
+
+All responses remained identical. We validated the technical training/save/reload chain, with no demonstrated extraction improvement. This small validation covers only recommend/refine and uses annotated previous turns. Colab versions and predictions are preserved in resultats.json. The notebook code matched commit 7934f5f93472bd63e9b292a61605a649e13956f1. Our original executed notebook and adapter archive remain outside Git with Anaëlle. Their SHA-256 values are c8b7122876c3d9b2a558720b82c40a67dddb6feebcdeefbcf5d5b174d684e293 and 9a6e9d0855aa8aca773ae7928e9aa0b276d273e9ce04b1602da41512245c7b75 respectively. We do not publish model weights in this repository.
+
+## Handoff
+
+Step 4 is complete. Grégoire has the frozen train/validation inputs, reserved test, schema, existing extraction helpers, generation sources, corrections and pilot evidence needed to prepare step 5. We still need to prepare the final training notebook and its evaluation procedure. The pilot remains a technical trial; its explanatory Markdown needs the planned simple-English review before final submission. We have not started final fine-tuning. We wait for explicit agreement before that step.
+
+We keep the official guidelines and course notebooks locally as references. The academic AI-generation protocol was confirmed by Anaëlle. We document assistance openly and keep provenance rather than claiming exclusive manual authorship.

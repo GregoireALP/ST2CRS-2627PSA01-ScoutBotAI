@@ -123,5 +123,9 @@
   "output_sha256": "8b3ad786cbb1c0c5489365e99f6f892eb3a5ddba8ab7983d62eb54acd2f4766e",
   "review_corrections_file": "review/corrections_validation.jsonl",
   "review_corrections_sha256": "22b82aabae0b3b04786209b6bce2d48dac89939f6e8f904503cd5e2f8983a24f",
-  "reproducibility_check": "Recorded patches replay against archived generated originals; source generators apply the same partition-only patches before output."
+  "reproducibility_check": "Recorded patches replay against archived generated originals; source generators apply the same partition-only patches before output.",
+  "input_sha256": {
+    "data/training/extraction/pilot_validation.jsonl": "0a878a36c1406dff4ec2b836ac937796e6a84dfbef1ff46a41543b771fa3aa1d",
+    "data/training/extraction/incoming/validation_candidates.jsonl": "0d1005c473dd3f530529f7db859bf1ef02ac8ac34fb98c3ce0b3efc87be8a34a"
+  }
 }
