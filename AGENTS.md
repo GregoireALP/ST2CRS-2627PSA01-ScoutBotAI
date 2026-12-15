@@ -16,6 +16,8 @@ Les références du projet sont les consignes officielles de la professeure, les
 
 Les deux membres du binôme travaillent séparément et leurs échanges avec les outils d'assistance ne sont pas automatiquement partagés.
 
+Anaëlle et Grégoire développent le projet à tour de rôle. Chacun reprend là où l'autre s'est arrêté, selon ses disponibilités, et peut intervenir sur tous les modules. Les pistes A et B de la feuille de route V2 décrivent l'organisation initialement envisagée. Le binôme travaille désormais sans répartition fixe. Avant de passer le relais, consigner le dernier état vérifié et la prochaine action dans `PROJECT_CONTEXT.md`.
+
 Le fichier `PROJECT_CONTEXT.md`, situé à la racine du repository, constitue la mémoire commune et permanente du projet. Il doit permettre de reprendre le travail sans avoir accès aux conversations précédentes.
 
 Sa lecture et sa mise à jour sont obligatoires pour toute tâche significative. GitHub constitue la source de vérité commune : les fichiers locaux et les conversations ne remplacent pas la version synchronisée du projet.
@@ -28,7 +30,7 @@ Ne jamais supposer que le contexte d'une conversation précédente est encore à
 2. Vérifier l'état du repository, les derniers commits et les éventuelles modifications locales non sauvegardées.
 3. Récupérer la dernière version de `main` sans écraser les modifications locales.
 4. Lire les fichiers concernés et vérifier si la fonctionnalité existe déjà.
-5. Vérifier la répartition des tâches, les dépendances entre modules et les décisions validées.
+5. Identifier la dernière tâche réalisée, la prochaine tâche à reprendre et les décisions ou dépendances qui la concernent.
 6. Identifier les éventuels conflits avec le travail de l'autre membre.
 7. Présenter brièvement les étapes du développement prévu.
 
@@ -39,7 +41,7 @@ Ne modifier que les éléments nécessaires à la tâche. En cas d'incohérence 
 Tout le développement est réalisé directement sur `main`. Ne pas créer de branches de développement séparées. Ne pas imposer de workflow de pull requests.
 
 - Avant toute modification, vérifier `git status` et récupérer les derniers changements de `main` (par exemple avec `git pull --ff-only` lorsque l'état local le permet).
-- Se répartir les fichiers et les tâches pour éviter de modifier simultanément les mêmes éléments.
+- Se relayer et signaler les fichiers en cours de modification pour éviter les conflits.
 - Synchroniser régulièrement les modifications, par petits commits cohérents.
 - Utiliser des messages de commit courts, explicites et décrivant le travail réellement réalisé.
 - Inclure autant que possible le code et la mise à jour de `PROJECT_CONTEXT.md` dans le même commit.

@@ -338,28 +338,84 @@ def match_all(fc, tm):
     return fc.join(results.astype({"player_id": "Int64"}))
 
 
-def apply_manual(fc, path=MANUAL_PATH):
-    """Override matches with the manual correspondence file.
+def load_manual_matches(fc, tm, path=MANUAL_PATH):
+    """Read and validate the manual matches before matching players.
 
     Parameters
     ----------
     fc : pandas.DataFrame
-        Matched FC 25 players.
+        FC 25 players retained for matching.
+    tm : pandas.DataFrame
+        Prepared Transfermarkt players available for export.
     path : Path
         CSV with ``fc_name``, ``fc_team`` and ``player_id``.
 
     Returns
     -------
     pandas.DataFrame
+        Validated manual matches, empty if the file is absent.
+    """
+    columns = ["fc_name", "fc_team", "player_id"]
+    if not path.exists():
+        return pd.DataFrame(columns=columns)
+
+    try:
+        manual = pd.read_csv(path, dtype="string")
+    except (pd.errors.EmptyDataError, pd.errors.ParserError) as error:
+        raise ValueError(f"Invalid manual matches CSV: {path}\n{error}") from error
+
+    missing_columns = [column for column in columns if column not in manual.columns]
+    if missing_columns:
+        raise ValueError(f"Invalid manual matches in {path}: missing columns {', '.join(missing_columns)}")
+    if not isinstance(manual.index, pd.RangeIndex):
+        raise ValueError(f"Invalid manual matches in {path}: more fields than CSV headers")
+
+    manual = manual[columns].copy()
+    manual["player_id"] = pd.to_numeric(manual["player_id"], errors="coerce")
+
+    #count fc keys to reject missing or ambiguous players
+    fc_counts = fc.value_counts(["Name", "Team"]).reset_index(name="fc_count")
+    checked = manual.merge(fc_counts, left_on=["fc_name", "fc_team"], right_on=["Name", "Team"], how="left")
+    checks = [
+        (checked["fc_count"].isna(), "FC 25 player and team not found among retained players"),
+        (checked["fc_count"].gt(1), "ambiguous FC 25 player and team"),
+        (~checked["player_id"].isin(tm["player_id"]), "invalid or unknown Transfermarkt player_id in prepared data"),
+        (checked.duplicated(["fc_name", "fc_team"], keep=False), "duplicate manual FC 25 player and team"),
+        (checked["player_id"].notna() & checked["player_id"].duplicated(keep=False), "duplicate manual Transfermarkt player_id"),
+    ]
+    errors = []
+    for invalid_rows, reason in checks:
+        if invalid_rows.any():
+            entries = ", ".join(str(index + 1) for index in checked.index[invalid_rows])
+            errors.append(f"data entries {entries}: {reason}")
+    if errors:
+        raise ValueError(f"Invalid manual matches in {path}\n" + "\n".join(errors))
+
+    manual["player_id"] = manual["player_id"].astype("Int64")
+    return manual
+
+
+def apply_manual(fc, manual):
+    """Override automatic matches with validated manual correspondences.
+
+    Parameters
+    ----------
+    fc : pandas.DataFrame
+        Matched FC 25 players.
+    manual : pandas.DataFrame
+        Validated manual matches from ``load_manual_matches``.
+
+    Returns
+    -------
+    pandas.DataFrame
         Players with manual matches applied.
     """
-    if not path.exists():
+    if manual.empty:
         return fc
-    manual = pd.read_csv(path).dropna(subset=["player_id"]).drop_duplicates(["fc_name", "fc_team"], keep="last")
     keys = fc[["Name", "Team"]].merge(manual, left_on=["Name", "Team"], right_on=["fc_name", "fc_team"], how="left")
     hit = keys["player_id"].notna().to_numpy()
     fc = fc.copy()
-    fc.loc[hit, "player_id"] = keys.loc[hit, "player_id"].astype("Int64").to_numpy()
+    fc.loc[hit, "player_id"] = keys.loc[hit, "player_id"].to_numpy()
     fc.loc[hit, "match_status"] = "manual"
     fc.loc[hit, "match_score"] = np.nan
     return fc
@@ -449,9 +505,12 @@ def print_summary(fc, duplicates, tm):
     """
     counts = fc["match_status"].value_counts()
     stats = pd.DataFrame({"n": counts, "pct": (100 * counts / len(fc)).round(1)})
+    automatic_rate = fc["match_status"].isin(["exact", "fuzzy"]).mean()
+    coverage = fc["match_status"].isin(MATCHED_STATUSES).mean()
     print(f"FC 25 players (OVR >= {MIN_OVR}): {len(fc)}")
     print(stats.to_string())
-    print(f"Automatic match rate: {stats.loc[stats.index.isin(['exact', 'fuzzy']), 'pct'].sum():.1f}%")
+    print(f"Automatic match rate: {automatic_rate:.2%}")
+    print(f"Total match rate: {coverage:.2%}")
     print(f"Duplicated player_id: {len(duplicates)} {duplicates}")
     fuzzy = fc[fc["match_status"] == "fuzzy"]
     sample = fuzzy.sample(min(N_SAMPLES, len(fuzzy)), random_state=SEED).merge(
@@ -465,7 +524,8 @@ def main():
     fc_raw, players, valuations, clubs = load_raw()
     fc = prepare_fc(fc_raw)
     tm = prepare_tm(players, valuations)
-    fc = apply_manual(match_all(fc, candidate_pool(tm)))
+    manual = load_manual_matches(fc, tm)
+    fc = apply_manual(match_all(fc, candidate_pool(tm)), manual)
     fc, duplicates = flag_duplicates(fc)
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     MANUAL_PATH.parent.mkdir(parents=True, exist_ok=True)
