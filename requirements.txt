@@ -2,3 +2,4 @@ pandas
 pyarrow
 rapidfuzz
 unidecode
+pydantic>=2.12,<3

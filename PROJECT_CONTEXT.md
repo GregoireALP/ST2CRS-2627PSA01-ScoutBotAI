@@ -24,6 +24,7 @@ Message du coach → critères JSON ou relance → validation Pydantic → filtr
 | --- | --- |
 | `AGENTS.md`, `PROJECT_CONTEXT.md` | Règles communes et mémoire du projet |
 | `TASK_jointure.md`, `src/data/join_players.py` | Spécification initiale et implémentation de la jointure |
+| `src/criteria_schema.py`, `tests/test_criteria_schema.py` | Contrat de critères Pydantic, contrôles du catalogue, fonctions d’affinage et tests unitaires |
 | `data/manual/manual_matches.csv` | Quatre correspondances validées, par nom et club EA FC puis identifiant Transfermarkt |
 | `data/raw/` | Quatre CSV sources versionnés |
 | `data/processed/players.parquet`, `data/processed/to_review.csv` | Export joint et liste de cas à examiner, versionnés |
@@ -51,11 +52,106 @@ La V2 privilégie Qwen2.5-1.5B-Instruct pour le test QLoRA sur Colab T4, avec Ll
 
 ## 7. Contrats d'interface
 
-Le contrat de recrutement (`criteria_schema.py`) reste à écrire et à valider à deux. Il doit couvrir les intentions, les critères exprimés ou absents, la demande de précision et les cas d'affinage. La V2 prévoit `recommend(criteria)` et `retrieve(query)`. Le Parquet porte les attributs EA FC, `player_id`, `match_status`, `match_score` et les champs Transfermarkt. `market_value_ref_eur` est la valeur de référence du futur filtre de budget, avec une date limite de valorisation au 27 septembre 2024. `Team` est le club de référence EA FC 25. `market_value_latest_eur` complète la fiche avec la dernière valeur connue du snapshot Transfermarkt local. Les valeurs manquantes restent manquantes.
+Le contrat de recrutement est validé par Anaëlle et implémenté dans `src/criteria_schema.py`. Il couvre les intentions, les critères exprimés ou absents, les demandes de précision et les modifications lors d’un affinage. La V2 prévoit `recommend(criteria)` et `retrieve(query)`. Le Parquet porte les attributs EA FC, `player_id`, `match_status`, `match_score` et les champs Transfermarkt. `market_value_ref_eur` est la valeur de référence du futur filtre de budget, avec une date limite de valorisation au 27 septembre 2024. `Team` est le club de référence EA FC 25. `market_value_latest_eur` complète la fiche avec la dernière valeur connue du snapshot Transfermarkt local. Les valeurs manquantes restent manquantes.
+
+### Proposition du 15 décembre 2026, validée par Anaëlle
+
+Le LLM extrait un objet JSON à partir du message du coach. Le dialogue valide sa structure, résout les noms de joueurs et applique les modifications à l’état de recherche. Le moteur reçoit les filtres et préférences résolus, avec les `player_id` obtenus de la base pour une comparaison ou une recherche de similarité. La chaîne de validation et l’état de session restent à implémenter après accord sur le contrat.
+
+| Champ JSON | Type et présence | Utilité et valeurs autorisées |
+| --- | --- | --- |
+| `intent` | Chaîne obligatoire | `recommend` pour démarrer une recherche, `similar` pour chercher des profils proches, `compare` pour comparer deux joueurs, `refine` pour modifier la recherche active, `out_of_scope` pour une demande étrangère au recrutement ou à la tactique. `tactical_advice` est proposé pour diriger une demande purement tactique vers le futur module concerné à partir du message original. |
+| `filters` | Objet facultatif | Contraintes strictes combinées par ET. Autorisé avec `recommend`, `similar` et `refine`. |
+| `preferences` | Objet facultatif | Critères de classement. Autorisé avec `recommend`, `similar` et `refine`. |
+| `players` | Liste facultative contenant un ou deux objets | Une référence pour `similar`, deux joueurs différents pour `compare`. Une liste partielle reste acceptable au stade de l’extraction pour permettre une relance. Avec `refine`, un seul objet peut remplacer la référence d’une recherche de similarité. `players: null` est proposé pour retirer cette référence et reprendre une recommandation avec les autres critères conservés. |
+| `players[].name` | Chaîne non vide, obligatoire dans chaque objet | Nom ou alias prononcé par le coach. Le dialogue doit le résoudre dans `Name` avant d’utiliser `player_id`. Le LLM ne fournit pas d’identifiant numérique. |
+| `players[].club` | Chaîne facultative | Indice pour lever une ambiguïté. Résolu dans `Team` ou dans une liste d’alias vérifiés. Ce champ ne filtre pas les joueurs recommandés. |
+| `clarify` | Chaîne facultative à valeurs fermées | Champ explicitement demandé mais indéterminé, par exemple `filters.max_age` pour « plus jeune ». Valeurs possibles proposées. Un des chemins `filters.*` ou `preferences.*` listés ci-dessous, ou `players`. Une relance déterminable depuis l’intention, comme le deuxième joueur manquant d’une comparaison, peut être calculée sans ce champ. |
+
+| Champ dans `filters` ou `preferences` | Type et présence | Source et règle proposée |
+| --- | --- | --- |
+| `filters.position` | Chaîne facultative | Poste principal `Position`. Codes `GK`, `CB`, `LB`, `RB`, `CDM`, `CM`, `CAM`, `LM`, `RM`, `LW`, `RW`, `ST`. La V1 utilise le poste principal pour rester cohérente avec l’analyse par poste. `Alternative positions` confirme les mêmes codes hors `GK` et 324 valeurs sont manquantes. |
+| `filters.min_age`, `filters.max_age` | Entiers stricts positifs, facultatifs, en années | Bornes inclusives sur `Age`. Le snapshot va de 17 à 40 ans. Une borne hors de cette plage peut produire un résultat vide. Les deux bornes renseignées doivent être ordonnées. |
+| `filters.max_budget_eur` | Entier strict facultatif, supérieur ou égal à zéro, en euros | Plafond inclusif sur `market_value_ref_eur`. Normaliser les montants explicites comme « 30 M€ » à l’extraction. Quand un plafond est actif, la proposition est d’exclure une valeur inconnue du résultat strict, car le respect du plafond ne peut pas être vérifié. Une valeur inconnue n’intervient pas en l’absence de plafond. Une demande de joueur libre ne correspond pas à un budget de zéro. |
+| `filters.foot` | Chaîne facultative | Pied obligatoire, `Left` ou `Right`, comparé à `Preferred foot`. La même source EA FC sert pour toutes les lignes. Le champ Transfermarkt `foot` reste informatif et inclut `both`, dont on ne peut pas déduire une préférence EA FC. |
+| `filters.league`, `filters.club` | Chaînes non vides, facultatives | Libellés canoniques tirés respectivement de `League` et `Team`. Normalisation d’alias avant le filtre, par exemple « Ligue 1 » → `Ligue 1 McDonald's` ou « PSG » → `Paris SG`. La forme canonique se vérifie dans le catalogue local. |
+| `preferences.foot` | Chaîne facultative | Pied souhaité, `Left` ou `Right`, pour une demande comme « de préférence gaucher ». Peut influencer le classement. `filters.foot` exprime le même critère quand le coach l’impose. |
+| `preferences.attributes` | Liste facultative de chaînes distinctes | Noms canoniques des 40 notes EA FC listées ci-dessous. « Rapide » peut se traduire par `PAC`, « bon en passes courtes » par `Short Passing`. Les valeurs utilisées pour classer proviendront du Parquet. |
+| `preferences.play_styles` | Liste facultative de chaînes distinctes | Étiquettes EA FC présentes dans `play style`, séparées dans le CSV source par des virgules. Le catalogue contient 66 variantes pour 34 styles. Une demande sans `+` cible le style de base ou sa variante `+`. Un `+` explicite cible la variante améliorée si elle existe dans le catalogue. Une donnée absente ne permet pas de confirmer le style. |
+| `preferences.tactical_role` | Chaîne non vide facultative | Rôle recherché, par exemple `sentinelle`. Conserver cette information pour le dialogue. Son effet sur le classement dépendra d’un mapping ou d’archétypes validés. Elle n’est pas appliquée comme filtre sur `sub_position`, qui contient des positions Transfermarkt. |
+
+Tous les champs de `filters` et `preferences` peuvent être omis. Dans un tour `refine`, une valeur `null` fournie explicitement réinitialise le champ correspondant. Une liste fournie remplace la préférence précédente. Un champ omis préserve sa valeur. Le champ désigné par `clarify` reste omis tant que le coach ne l’a pas précisé. Une nouvelle recherche `recommend` ou `similar` initialise les critères à partir du nouveau message. Un affinement nécessite une recherche active. Le dialogue garde une demande incomplète comme brouillon pour intégrer une réponse courte à la relance, par exemple un seul nom pour compléter une comparaison. Une modification invalide préserve le dernier état valide. Une demande de comparaison ou hors sujet conserve l’état de la recherche. Les mises à jour utilisent les valeurs effectivement mentionnées, conformément à l’approche du TP3 pour le contexte multi-tours.
+
+**Catalogues lus dans `players.parquet`**
+
+- 804 lignes et 68 colonnes. `Age`, `Position`, `Preferred foot`, `Name`, `Team`, `League` et `player_id` sont renseignés sur tout l’export. `Preferred foot` contient 574 `Right` et 230 `Left`. Transfermarkt indique `both` pour 21 joueurs et diverge sur le pied de Rui Silva. Les cinq notes `GK ...` sont renseignées pour les 87 gardiens et manquantes pour les 717 joueurs de champ. Kaku est le seul joueur sans valorisation de référence. Deux lignes ont pour nom `Rodri`, l’une à Manchester City et l’autre au Real Betis. Une recherche portant sur « Rodri » seul appelle donc une relance.
+- `League` contient 23 libellés, dont des compétitions. `1A Pro League`, `Bundesliga`, `CSL`, `Eredivisie`, `Hellas Liga`, `LALIGA EA SPORTS`, `Libertadores`, `Liga Hrvatska`, `Liga Portugal`, `Ligue 1 McDonald's`, `MLS`, `Magyar Liga`, `Premier League`, `Primera División`, `ROSHN Saudi League`, `Scottish Prem`, `Serie A Enilive`, `Serie BKT`, `Sudamericana`, `Trendyol Süper Lig`, `Ukrayina Liha`, `United Emirates League`, `Česká Liga`. `Team` contient 132 libellés. Les 132 couples observés `Team` / `League` permettent de vérifier une combinaison club et championnat sans recopier la liste des clubs dans le contrat. Les étiquettes EA FC sont distinctes des 24 codes de `domestic_competition_id` appartenant au snapshot Transfermarkt.
+- Notes utilisables pour `attributes`. `PAC`, `SHO`, `PAS`, `DRI`, `DEF`, `PHY`, `Acceleration`, `Sprint Speed`, `Positioning`, `Finishing`, `Shot Power`, `Long Shots`, `Volleys`, `Penalties`, `Vision`, `Crossing`, `Free Kick Accuracy`, `Short Passing`, `Long Passing`, `Curve`, `Dribbling`, `Agility`, `Balance`, `Reactions`, `Ball Control`, `Composure`, `Interceptions`, `Heading Accuracy`, `Def Awareness`, `Standing Tackle`, `Sliding Tackle`, `Jumping`, `Stamina`, `Strength`, `Aggression`, `GK Diving`, `GK Handling`, `GK Kicking`, `GK Positioning`, `GK Reflexes`.
+- Styles de base pour `play_styles`. `1v1 Close Down`, `Acrobatic`, `Aerial`, `Anticipate`, `Block`, `Bruiser`, `Chip Shot`, `Cross Claimer`, `Dead Ball`, `Deflector`, `Far Reach`, `Far Throw`, `Finesse Shot`, `First Touch`, `Flair`, `Footwork`, `Incisive Pass`, `Intercept`, `Jockey`, `Long Ball Pass`, `Long Throw`, `Pinged Pass`, `Power Header`, `Power Shot`, `Press Proven`, `Quick Step`, `Rapid`, `Relentless`, `Slide Tackle`, `Technical`, `Tiki Taka`, `Trickster`, `Trivela`, `Whipped Pass`. Une des 32 variantes `+` réellement observées peut aussi être demandée. `Cross Claimer+` et `Flair+` sont absents du catalogue local.
+
+**Exemples proposés**
+
+« Un latéral droit de 25 ans maximum et à 30 M€ maximum, rapide et de préférence gaucher. »
+
+```json
+{"intent":"recommend","filters":{"position":"RB","max_age":25,"max_budget_eur":30000000},"preferences":{"attributes":["PAC"],"foot":"Left"}}
+```
+
+Les trois filtres stricts donnent cinq candidats dans le snapshot contrôlé. Tous ont le pied droit renseigné. La préférence pour le pied gauche ne rend donc aucun des cinq inéligible.
+
+« Passe à 22 ans maximum et enlève la limite de budget. » Le poste, le pied souhaité et la vitesse restent en mémoire.
+
+```json
+{"intent":"refine","filters":{"max_age":22,"max_budget_eur":null}}
+```
+
+« Un joueur comme Rodri de Manchester City, avec un budget de 40 M€ maximum. »
+
+```json
+{"intent":"similar","players":[{"name":"Rodri","club":"Manchester City"}],"filters":{"max_budget_eur":40000000}}
+```
+
+« Compare Declan Rice et Rodri de Manchester City. » Si le coach ne donne que Rice, le dialogue demande le second nom avant de comparer.
+
+```json
+{"intent":"compare","players":[{"name":"Declan Rice"},{"name":"Rodri","club":"Manchester City"}]}
+```
+
+« Un milieu défensif en sentinelle, bon en passes longues, avec le PlayStyle Intercept. »
+
+```json
+{"intent":"recommend","filters":{"position":"CDM"},"preferences":{"tactical_role":"sentinelle","attributes":["Long Passing"],"play_styles":["Intercept"]}}
+```
+
+« Plus jeune. » Si aucun âge cible ne peut être déduit de manière univoque, demander l’âge maximal et conserver l’état précédent.
+
+```json
+{"intent":"refine","clarify":"filters.max_age"}
+```
+
+« Quel temps fera-t-il à Paris ? »
+
+```json
+{"intent":"out_of_scope"}
+```
+
+### Validation et tests prévus lors de la proposition
+
+1. **Structure.** Déclarer les types et valeurs fermées dans des modèles Pydantic v2. `model_validate_json` lit le texte et vérifie la structure. Le mode strict et `extra="forbid"` refusent notamment un âge en texte, un booléen à la place du budget ou une clé inconnue. Un validateur de modèle vérifie les bornes, les champs autorisés par intention et le nombre maximal de joueurs. Les contraintes entre champs sont aussi à tester en Python, y compris si le JSON Schema généré les décrit seulement en partie. [Modèles Pydantic](https://pydantic.dev/docs/validation/latest/concepts/models/) · [Mode strict](https://pydantic.dev/docs/validation/latest/concepts/strict_mode/) · [Validateurs](https://pydantic.dev/docs/validation/latest/concepts/validators/)
+2. **Application au catalogue et à l’état.** Normaliser et résoudre clubs, championnats et joueurs dans la base. Demander une précision pour un alias inconnu, une référence ambiguë, deux noms résolus au même `player_id`, un couple club/championnat absent, un attribut spécifique gardien associé à un poste de champ ou deux pieds opposés demandés comme contrainte et préférence. Revalider `min_age <= max_age` sur les critères cumulés avant de mettre à jour l’état. `model_dump(exclude_unset=True)` conserve les valeurs `null` explicites en ignorant les clés non fournies. Le dialogue peut donc supprimer ou conserver le critère sans le deviner. [Sérialisation Pydantic](https://pydantic.dev/docs/validation/latest/concepts/serialization/)
+3. **Relances.** Un budget ou un pied omis ne bloque pas une recherche exploitable. Une recommandation entièrement indéterminée appelle une question sur le besoin du coach. Une référence absente pour `similar`, un deuxième joueur absent pour `compare` ou un `refine` sans recherche active exigent une précision. Une demande valide qui donne zéro candidat est un résultat à expliquer au coach. Il peut ensuite décider quel critère assouplir. Le traitement d’un cas invalide ne modifie pas l’état précédent.
+4. **Scénarios à couvrir.** Recommandation avec seul le poste, filtrage strict sans budget et avec plafond exact, pied préféré qui conserve les profils de l’autre pied, correction d’âge avec et sans contradiction après fusion, suppression `null` et champ omis, chaîne numérique et budget négatif, champ ou code de poste inconnu, club de Ligue 1 associé à un autre championnat, alias `Rodri` ambigu puis précisé, comparaison à un joueur puis deux joueurs distincts, équipe inconnue, doublon d’attribut, style existant avec `+` et variante `+` absente, notes de gardien avec poste de champ, aucun résultat valide, Kaku sans prix, et demande hors sujet sans perte d’état.
+
+### Interface Python mise en œuvre le 15 décembre 2026
+
+- `CriteriaRequest.model_validate_json(texte)` construit un objet à cinq champs. `StrictModel` centralise `strict=True` et `extra="forbid"` pour la requête, `Filters`, `Preferences` et `PlayerReference`. Les annotations `Literal`, `PositiveInt`, `NonNegativeInt` et `Annotated[..., Field(...)]` définissent les valeurs possibles, les bornes et les tailles de liste. Des validateurs de champ contrôlent les doublons. Des validateurs de modèle contrôlent les combinaisons par intention, les bornes, le pied et les attributs spécifiques aux gardiens. `CriteriaRequest.model_json_schema()` produit le schéma statique. [Documentation Pydantic v2](https://pydantic.dev/docs/validation/latest/concepts/validators/)
+- `load_catalogue()` lit les cinq colonnes nécessaires à la résolution (`player_id`, `Name`, `Team`, `League`, `play style`). `validate_catalogue(requete, catalogue)` retourne la requête canonique et les identifiants résolus dans l’ordre demandé. Le module réutilise la normalisation de texte de la jointure. Il applique les alias énumérés dans le code, la désambiguïsation par `Team` et les contrôles du couple club/championnat et des PlayStyles. Une demande incomplète ou une référence incertaine remonte `ClarificationNeeded`, avec le champ à préciser. Les erreurs structurelles lèvent `ValidationError`. Une demande structurée et cohérente peut être acceptée même si elle ne donnera aucun résultat au futur moteur.
+- `update_search(recherche_active, tour)` retourne un nouvel état candidat pour les nouveaux tours de recherche et les affinages. La fusion s’effectue champ par champ à partir de `model_dump(exclude_unset=True)`. Une liste fournie remplace la liste précédente, `null` supprime le champ et un champ omis reste inchangé. Le résultat est revalidé avant d’être retourné. Le futur dialogue doit vérifier le catalogue sur cet état avant de le retenir. `refine` sans état actif exige une clarification. Une comparaison, une question tactique ou un tour hors sujet conserve l’état de recherche. Une comparaison partielle peut rester en brouillon et être complétée par `add_comparison_player`. `tactical_query(requete, texte_original)` restitue le texte exact pour `tactical_advice`. Ces fonctions travaillent sur les données reçues, sans conserver d’état de session.
+- Les listes fournies sont non vides. Les attributs répétés sont refusés. Un style et sa variante `+` sont traités comme une préférence répétée, ainsi que deux écritures du même style qui diffèrent par la casse. Le catalogue accepte un style de base si seul son `+` existe. Un `+` demandé explicitement doit exister. `matches_play_style` reconnaît les deux formes pour un style de base, et uniquement la variante exacte pour un `+` explicite. `tactical_role` reste un élément de contexte tant que son mapping n’est pas implémenté. Le choix des candidats, le filtrage sur les prix et le classement restent du ressort du futur moteur.
 
 ## 8. Avancement et répartition
 
-Avant la reprise du 15 décembre 2026, `main`, `origin/main` et GitHub pointent sur `6515297` (initialisation publiée par Anaëlle). Le dernier développement fonctionnel est la jointure réalisée par Grégoire dans `1a94eea`. La base et ses exports sont présents. La validation de la jointure précède le contrat `criteria_schema.py`. Le dialogue, l'extraction, le moteur de recommandation, le RAG, les archétypes et l'interface restent à faire.
+Au début de l’implémentation du 15 décembre 2026, `main`, `origin/main` et GitHub pointent sur `5e2e38f`, qui publie la finalisation par Anaëlle de la jointure réalisée par Grégoire dans `1a94eea`. La base finale et le contrat sont validés par Anaëlle. Le contrat et ses fonctions de validation locales se trouvent en section 7. Le dialogue complet, l’extraction, le moteur de recommandation, le RAG, les archétypes et l’interface restent à faire.
 
 La jointure automatique a été reproduite en mémoire et contrôlée le 15 décembre. Elle couvre 800 joueurs sur 806 (99,26 %). Après les quatre corrections validées par Anaëlle, la base couvre 804 joueurs (99,75 %) sans doublon d’identifiant. Les identifiants manuels sont contrôlés, les conventions de budget et de club sont validées, et Insigne et Laba restent dans `to_review.csv`.
 
@@ -114,9 +210,25 @@ Anaëlle a validé l'initialisation le 14 décembre 2026. Le 15 décembre, elle 
 - Vérification après exécution avec `pandas.read_parquet`, `pandas.read_csv` et des assertions sur les dimensions, les ID, les couples nom et club, les statuts et les valeurs manquantes. La comparaison exacte des 800 lignes automatiques et des deux lignes de revue conservées avec les copies prises avant régénération passe. Un tri par identifiant et date dans l’historique brut reproduit les deux colonnes de valeur et le cas manquant de Kaku. Les mesures détaillées figurent en section 11.
 - Sauvegarde locale sur `6515297`. Les fichiers de cette tâche sont `src/data/join_players.py`, `data/manual/manual_matches.csv`, `data/processed/players.parquet`, `data/processed/to_review.csv` et `PROJECT_CONTEXT.md`. Le changement d’organisation par relais dans `AGENTS.md` est encore local depuis la tâche précédente. `criteria_schema.py` est l’étape suivante après validation de la base finale.
 
+### 15 décembre 2026 à 14 h 11 — Anaëlle — Proposition de contrat d’interface
+
+- Anaëlle valide la base finale. `git status`, `git log` et la lecture de GitHub confirment un arbre local propre avec `HEAD`, `origin/main` et `main` distant à `5e2e38f`. Aucun développement fonctionnel plus récent n’a été observé. La proposition de la section 7 réutilise le découpage intentions et entités des TP1 et TP2, le contexte du TP3 et la distinction entre attributs et score du TP5. La feuille de route et les consignes officielles ont été relues.
+- Vérification en lecture seule avec le venv Python 3.11.9, `pandas.read_parquet`, `dtypes`, `value_counts`, `isna`, et découpage des colonnes à valeurs multiples. Relevés sur la base de 804 × 68, dont postes EA FC, pieds, libellés des clubs et compétitions, styles, notes de gardien et ambiguïté sur `Rodri`. Pydantic n’est pas installé dans ce venv. La documentation v2 de Pydantic a été consultée pour la validation stricte, la validation inter-champs et la distinction entre absence et `null`.
+- Les sept exemples documentés ont été lus par `json.loads`. Les noms accompagnés de leur club quand nécessaire se résolvent chacun à une ligne. Pour l’exemple du latéral droit, une première assertion supposait retrouver les deux pieds dans les résultats. Le contrôle a établi que les cinq joueurs retenus par les contraintes sont droitiers. La préférence pour un gaucher illustre donc le maintien des cinq candidats. Il s’agit de contrôles des exemples et des données, avant les tests fonctionnels du contrat.
+- Le livrable est une proposition documentaire locale. Les conventions budgétaire et de club restent celles déjà validées. Les choix de poste principal, de source du pied, de comportement avec budget inconnu, de rôle tactique et de mémoire sont soumis à la validation du contrat. Les tests fonctionnels du contrat sont listés pour l’étape d’implémentation.
+
+### 15 décembre 2026 à 14 h 35 — Anaëlle — Implémentation du contrat et tests
+
+- Anaëlle a validé le contrat proposé, les six intentions et le poste principal pour la V1. `src/criteria_schema.py` implémente les cinq champs, la validation stricte, la résolution des références dans le catalogue et les fonctions d’affinage sans état de session. La distinction entre un champ omis, une valeur et un `null`, les règles des listes et l’interface des fonctions sont documentées en section 7. Le texte tactique original est restitué exactement. Le rôle tactique reste disponible comme contexte pour la suite, sans classement implémenté.
+- Installation limitée à `venv/` avec Python 3.11.9. La première commande de vérification du package a échoué sur une chaîne mal échappée sous PowerShell. La vérification corrigée a confirmé l’absence de Pydantic, puis l’index accessible dans la session restreinte n’a pas proposé de distribution. L’installation depuis l’index PyPI a abouti. `requirements.txt` déclare `pydantic>=2.12,<3`. Version testée 2.14.4, avec `pydantic-core` 2.50.5, `annotated-types` 0.8.0, `typing-extensions` 4.16.0 et `typing-inspection` 0.4.5 en dépendances transitives. `pip check` passe.
+- `python -X utf8 -m unittest discover -s tests -v` passe les **19 tests** de `tests/test_criteria_schema.py`. Les cas invalides sont isolés par sous-tests. Le catalogue synthétique vérifie les alias, les homonymes, les doublons après résolution, les couples club/championnat et les PlayStyles. Les tests de fusion vérifient la conservation des champs omis, le remplacement, la suppression par `null`, la contradiction après fusion, la recherche neuve et la préservation de l’état lors d’un tour hors sujet, tactique ou de comparaison.
+- Un contrôle supplémentaire utilise `load_catalogue()` sur les 804 lignes du Parquet et exécute les sept exemples de la section 7. Six tours sont traités, dont le tour hors sujet, et le tour « Plus jeune » produit la clarification attendue. Les deux `Rodri` sont proposés comme homonymes et les quatre alias validés lors de la jointure correspondent à leurs identifiants. Le code de recommandation et le dialogue complet restent à développer. La proposition initiale et le journal ont été préservés.
+- Travail sauvegardé localement sur la base de `5e2e38f`. Le seul ajout aux dépendances de projet est Pydantic v2. Les fichiers à publier sont `src/criteria_schema.py`, `tests/test_criteria_schema.py`, `requirements.txt`, `AGENTS.md` et `PROJECT_CONTEXT.md`. Anaëlle publiera le commit avec un Summary et une Description dans GitHub Desktop.
+
 ## 10. Décisions et écarts documentaires
 
 - Le 15 décembre 2026, le binôme adopte le travail par relais avec accès à toutes les briques. La V2 envisageait une piste A pour les données et la recommandation, une piste B pour le LLM et l'interface, et des tâches communes. Cette répartition reste une référence historique du cadrage.
+- Dans les sessions d’Anaëlle, lorsque des changements locaux sont prêts à publier, lui transmettre les champs **Summary** et **Description** du commit dans GitHub Desktop. Anaëlle prépare le commit et le push.
 - Pour toute la durée du projet, Anaëlle effectue elle-même la sélection des fichiers, les commits et les pushes de son travail. Son assistant assure la consultation et les récupérations autorisées, les modifications et tests locaux, la documentation et la proposition de message de commit. Les règles de collaboration de Grégoire avec son assistant lui appartiennent.
 - Le 15 décembre 2026, Anaëlle valide `market_value_ref_eur` comme référence du futur filtre de budget et `Team` comme club de référence EA FC 25. La valeur récente du snapshot Transfermarkt reste une information complémentaire. Les prix non renseignés restent à leur valeur manquante d’origine. Les écarts de sources sur le pied restent documentés en attente de la convention du contrat de recrutement.
 - Le barème du PDF officiel prévaut sur la diapositive 3 du cours d'introduction, qui indique 30 % pour rapport et code, 30 % pour l'évaluation orale de la professeure et 10 % par les pairs.
@@ -182,7 +294,7 @@ Versions utilisées lors du rejeu du 15 décembre. pandas 3.1.2, pyarrow 26.0.1,
 
 ## 14. Suite et transmission au binôme
 
-La prochaine tâche prévue est de définir et valider ensemble `criteria_schema.py`, le contrat entre l’extraction et la recommandation, après validation de la base finale par Anaëlle. Transmettre au binôme la convention de budget et de club, les 804 lignes appariées, les deux cas encore en revue et le format du CSV manuel. La validation académique du sujet et du protocole IA reste à consigner. Les étapes suivantes prévues sont les exemples d’extraction et fiches écrits à la main, puis un essai Colab de 50 exemples sur une époque pour tester la sauvegarde et le rechargement de l’adaptateur.
+Le contrat de la section 7 et ses tests sont prêts à transmettre au binôme. La prochaine étape de la V2 est de préparer des exemples d’extraction écrits à la main à partir de ce contrat et des mini-fiches tactiques, puis d’éprouver le fine-tuning avec l’essai Colab de 50 exemples sur une époque. La validation académique du sujet et du protocole IA reste à consigner. Le moteur devra appliquer les filtres à `Position`, `Preferred foot`, `Age`, `League`, `Team` et `market_value_ref_eur` après résolution. Le dialogue persistant devra mémoriser les demandes incomplètes et n’enregistrer un état de recherche qu’après validation de sa structure et du catalogue.
 
 ## 15. Références et éléments utiles au rapport
 

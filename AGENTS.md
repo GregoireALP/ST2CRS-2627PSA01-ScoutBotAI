@@ -56,7 +56,7 @@ Dans les sessions de Grégoire, son assistant doit disposer d'une autorisation e
 
 Anaëlle sélectionne elle-même les fichiers à publier, crée ses commits et les pousse sur GitHub. Pendant toute la durée du projet, son assistant ne doit jamais exécuter `git add`, `git commit` ou `git push`, ni effectuer les opérations équivalentes par une autre interface. Il ne doit jamais modifier la configuration Git ou les informations d’auteur, ni créer de branche secondaire.
 
-L’assistant peut consulter GitHub, récupérer les changements de `main` sans écraser les modifications locales, modifier les fichiers locaux, exécuter les tests et mettre à jour `PROJECT_CONTEXT.md`. À la fin de chaque tâche, il indique les fichiers créés ou modifiés, les résultats des tests, l’état de la sauvegarde et un message de commit court et explicite. Cette règle concerne l’assistant d’Anaëlle. Grégoire reste libre de définir les modalités de publication avec son propre assistant dans le respect des règles communes du dépôt.
+L’assistant peut consulter GitHub, récupérer les changements de `main` sans écraser les modifications locales, modifier les fichiers locaux, exécuter les tests et mettre à jour `PROJECT_CONTEXT.md`. À la fin de chaque tâche, il indique les fichiers créés ou modifiés, les résultats des tests et l’état de la sauvegarde. Lorsque les modifications sont prêtes à publier, il le signale à Anaëlle et fournit un **Summary** court et une **Description** pour le commit dans GitHub Desktop. Cette règle concerne l’assistant d’Anaëlle. Grégoire reste libre de définir les modalités de publication avec son propre assistant dans le respect des règles communes du dépôt.
 
 ## 5. Mise à jour obligatoire de PROJECT_CONTEXT.md
 
@@ -261,7 +261,7 @@ Conserver dans `PROJECT_CONTEXT.md` les explications, résultats, références e
 4. Vérifier que les contributions précédentes ont été conservées.
 5. Pour les sessions d’Anaëlle, lui laisser la sélection et la publication des modifications selon la règle de la section 4. Les deux membres veillent à conserver les contributions déjà présentes sur `main`.
 6. Indiquer clairement les éléments terminés, non testés ou bloqués, et les prochaines étapes.
-7. Confirmer où le travail est sauvegardé. Pour les sessions d’Anaëlle, lister les fichiers créés ou modifiés, donner les résultats des tests et proposer un message de commit.
+7. Confirmer où le travail est sauvegardé. Pour les sessions d’Anaëlle, lister les fichiers créés ou modifiés, donner les résultats des tests et, lorsque le travail est prêt à publier, fournir le Summary et la Description du commit.
 
 Une tâche ne peut pas être déclarée entièrement terminée tant que son travail, sa documentation et son statut de validation ne sont pas sauvegardés. Si la synchronisation n'est pas possible, le signaler explicitement et fournir les éléments à intégrer.
 
