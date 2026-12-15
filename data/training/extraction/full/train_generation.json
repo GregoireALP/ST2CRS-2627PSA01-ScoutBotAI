@@ -9,7 +9,7 @@
     "data/training/extraction/train_synthetic.jsonl": "5f479792bd93ee6f725558f5b5dc69c658c8448f95e040f214ced8b8a95683f7",
     "data/training/extraction/incoming/train_extra_candidates.jsonl": "85e3f55529210db462de11584cc6e75d78d8239e3f32eaa5a910f15dca24b613"
   },
-  "output_sha256": "ea802c14b4620a81632addbdfd43da9ecd10ebc0a1c0fe49683aed8180bbcdae",
+  "output_sha256": "15b8afc51638459e3110951ad3113991ee3a376d33c8721430461d09da43efd1",
   "targets": 2000,
   "dialogues": 1420,
   "intent_counts": {
@@ -740,5 +740,9 @@
     "Tactical role is retained as context; no implemented ranking benefit is claimed.",
     "Contradictions are identified by clarify before merging; update_search itself rejects an invalid age merge with ValueError.",
     "Cross-partition leakage and human semantic review must be checked separately outside this isolated generation context."
-  ]
+  ],
+  "pre_review_output_sha256": "7b4b9e5005d7ea7755be73cc408b019d4b852e9c8ada314cd198ed53bce16219",
+  "review_corrections_file": "review/corrections_train.jsonl",
+  "review_corrections_sha256": "1a9c5c45ea43b0fd61c3dc3ac8b94564926ffad37ced2b6586d4e85ac442a26b",
+  "reproducibility_check": "Recorded patches replay against archived generated originals; source generators apply the same partition-only patches before output."
 }

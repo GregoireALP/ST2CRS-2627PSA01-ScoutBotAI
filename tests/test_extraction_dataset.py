@@ -1,10 +1,14 @@
 """Check complete candidate datasets and the human review gate."""
 
+import hashlib
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
 from src.criteria_schema import load_catalogue
 from src.data.check_extraction_dataset import (
-    FULL, QUOTAS, inspect_dialogues, prepare_samples, read_jsonl, review_progress,
+    FULL, QUOTAS, inspect_dialogues, prepare_samples, read_jsonl, review_progress, verify_frozen_files,
 )
 
 
@@ -85,6 +89,8 @@ class TestExtractionDataset(unittest.TestCase):
         progress = review_progress(selected, [decision], hashes)
         self.assertEqual(progress["approved_count"], 1)
         self.assertNotIn(first["id"], progress["pending_ids"])
+        progress = review_progress(selected, [dict(decision, reviewed_by="Anaëlle Pollart")], hashes)
+        self.assertEqual(progress["approved_count"], 1)
         with self.assertRaises(ValueError):
             review_progress(selected, [dict(decision, reviewed_by="assistant")], hashes)
         with self.assertRaises(ValueError):
@@ -105,6 +111,26 @@ class TestExtractionDataset(unittest.TestCase):
         santos = next(row for row in annotated if row["id"] == "test-synthetic-100")
         self.assertEqual(santos["turns"][0]["target"]["players"], [{"name": "Walker"}])
         self.assertEqual(santos["turns"][1]["target"]["players"][0]["name"], "Kyle Walker")
+
+    def test_freeze_detects_changed_data_without_overwriting(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "train.jsonl"
+            path.write_bytes(b"original")
+            manifest = {"files_sha256": {"train.jsonl": hashlib.sha256(path.read_bytes()).hexdigest()}}
+            verify_frozen_files(manifest, Path(directory))
+            path.write_bytes(b"changed")
+            with self.assertRaises(ValueError):
+                verify_frozen_files(manifest, Path(directory))
+            self.assertEqual(path.read_bytes(), b"changed")
+
+    def test_final_manifest_matches_approved_dataset(self):
+        manifest = json.loads((FULL / "dataset_manifest.json").read_text(encoding="utf-8"))
+        verify_frozen_files(manifest)
+        self.assertEqual(manifest["status"], "frozen")
+        self.assertEqual(manifest["approval"]["approved_by"], "Anaëlle Pollart")
+        self.assertEqual(manifest["target_counts"], {"train": 2000, "validation": 240, "test": 300})
+        self.assertEqual(manifest["human_test_targets"], 40)
+        self.assertEqual(manifest["synthetic_test_targets"], 260)
 
 
 if __name__ == "__main__":

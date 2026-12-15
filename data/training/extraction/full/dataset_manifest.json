@@ -1,0 +1,68 @@
+{
+  "version": "1.0",
+  "status": "frozen",
+  "frozen_at": "2026-12-15T22:08:51+01:00",
+  "target_counts": {
+    "train": 2000,
+    "validation": 240,
+    "test": 300
+  },
+  "intent_counts": {
+    "train": {
+      "recommend": 600,
+      "similar": 350,
+      "refine": 450,
+      "compare": 300,
+      "tactical_advice": 150,
+      "out_of_scope": 150
+    },
+    "validation": {
+      "recommend": 60,
+      "refine": 60,
+      "similar": 40,
+      "compare": 40,
+      "tactical_advice": 20,
+      "out_of_scope": 20
+    },
+    "test": {
+      "recommend": 75,
+      "compare": 50,
+      "tactical_advice": 30,
+      "refine": 65,
+      "out_of_scope": 30,
+      "similar": 50
+    }
+  },
+  "human_test_targets": 40,
+  "synthetic_test_targets": 260,
+  "files_sha256": {
+    "train.jsonl": "15b8afc51638459e3110951ad3113991ee3a376d33c8721430461d09da43efd1",
+    "validation.jsonl": "8b3ad786cbb1c0c5489365e99f6f892eb3a5ddba8ab7983d62eb54acd2f4766e",
+    "test.jsonl": "c244d0ff090d3a01e47f749eb0c0f447e1e575bec1e970d66dc89198ab008b5e",
+    "test_human.jsonl": "89fcef40b7e50bc24696b80e638e9847156c207b1e1274d77c0718cf3256f084",
+    "test_synthetic.jsonl": "073de39504c2dc180710c2f261e718edc70c3db9d903357f80f80293fb49c8bc"
+  },
+  "approval": {
+    "approved_by": "Anaëlle Pollart",
+    "recorded_at": "2026-12-15T22:08:00+01:00",
+    "collective_initial_reviewers": [
+      "Anaëlle Pollart",
+      "Grégoire"
+    ],
+    "initial_individual_assignment": "not supplied",
+    "initial_scope": "all three initial review tables",
+    "revised_scope": {
+      "rows": 133,
+      "modified_examples": 117,
+      "affected_contexts": 16
+    },
+    "versioned_decisions": 436,
+    "no_individual_full_corpus_review_claimed": true
+  },
+  "review_decisions_sha256": "28dde543d345b73ea7324da7459fb044b6929d6441b80ea8186649a52411f8d3",
+  "schema_sha256": "b7b5cd6f97d1fcbc9e4476b827dd5eccf85d353aaab2a9d2792d9f82fe1a7869",
+  "catalogue_sha256": "569a285ae3e14d9db14d9ec082dc3e65cc611190fe60863e38403381c052ff2b",
+  "system_prompt_sha256": "f26926f6da2c5144074129cfcd7a9a5bdbe60039d4b46c5cabe9039f2b9cd5df",
+  "acceptance_method": "Stratified samples plus all corrected/complex cases; no claim that all generated rows were individually read.",
+  "fine_tuning_started": false
+}

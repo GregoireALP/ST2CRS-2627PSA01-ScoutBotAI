@@ -206,6 +206,23 @@
     ]
   },
   {
+    "id": "test-synthetic-004:2",
+    "dialogue_id": "test-synthetic-004",
+    "turn_index": 2,
+    "split": "test",
+    "intent": "refine",
+    "family_id": "test-synthetic-family-004",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "test_synthetic",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "test-synthetic-010:2",
     "dialogue_id": "test-synthetic-010",
     "turn_index": 2,
@@ -327,6 +344,23 @@
     "subset": "test_synthetic",
     "review_reasons": [
       "stratified_sample"
+    ]
+  },
+  {
+    "id": "test-synthetic-017:2",
+    "dialogue_id": "test-synthetic-017",
+    "turn_index": 2,
+    "split": "test",
+    "intent": "refine",
+    "family_id": "test-synthetic-family-017",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "test_synthetic",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {
@@ -543,6 +577,23 @@
     "subset": "test_synthetic",
     "review_reasons": [
       "stratified_sample"
+    ]
+  },
+  {
+    "id": "test-synthetic-026:3",
+    "dialogue_id": "test-synthetic-026",
+    "turn_index": 3,
+    "split": "test",
+    "intent": "refine",
+    "family_id": "test-synthetic-family-026",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "test_synthetic",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {
@@ -1104,15 +1155,31 @@
     "family_id": "test-synthetic-family-099",
     "kind": "synthetic",
     "outcome": "clarification:players",
-    "flags": [
-      "clarification:players"
-    ],
+    "flags": [],
     "player_ids": [],
     "previously_reviewed": false,
     "subset": "test_synthetic",
     "review_reasons": [
-      "stratified_sample",
-      "clarification:players"
+      "stratified_sample"
+    ]
+  },
+  {
+    "id": "test-synthetic-099:2",
+    "dialogue_id": "test-synthetic-099",
+    "turn_index": 2,
+    "split": "test",
+    "intent": "similar",
+    "family_id": "test-synthetic-family-099",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [
+      463618
+    ],
+    "previously_reviewed": false,
+    "subset": "test_synthetic",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {
@@ -2482,6 +2549,23 @@
     ]
   },
   {
+    "id": "train-generated-recommend-0002:4",
+    "dialogue_id": "train-generated-recommend-0002",
+    "turn_index": 4,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-2",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-recommend-0003:2",
     "dialogue_id": "train-generated-recommend-0003",
     "turn_index": 2,
@@ -2500,6 +2584,23 @@
     "review_reasons": [
       "clarification:filters.max_age",
       "contradiction_independently_checked"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0003:4",
+    "dialogue_id": "train-generated-recommend-0003",
+    "turn_index": 4,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-3",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {
@@ -2524,6 +2625,40 @@
     ]
   },
   {
+    "id": "train-generated-recommend-0004:3",
+    "dialogue_id": "train-generated-recommend-0004",
+    "turn_index": 3,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-4",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0004:4",
+    "dialogue_id": "train-generated-recommend-0004",
+    "turn_index": 4,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-4",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-recommend-0005:2",
     "dialogue_id": "train-generated-recommend-0005",
     "turn_index": 2,
@@ -2543,6 +2678,40 @@
     ]
   },
   {
+    "id": "train-generated-recommend-0005:3",
+    "dialogue_id": "train-generated-recommend-0005",
+    "turn_index": 3,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-5",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0005:4",
+    "dialogue_id": "train-generated-recommend-0005",
+    "turn_index": 4,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-5",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-recommend-0006:2",
     "dialogue_id": "train-generated-recommend-0006",
     "turn_index": 2,
@@ -2559,6 +2728,40 @@
     "subset": "train",
     "review_reasons": [
       "clarification:filters.max_budget_eur"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0006:3",
+    "dialogue_id": "train-generated-recommend-0006",
+    "turn_index": 3,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-6",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0006:4",
+    "dialogue_id": "train-generated-recommend-0006",
+    "turn_index": 4,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-6",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {
@@ -2598,6 +2801,23 @@
     ]
   },
   {
+    "id": "train-generated-recommend-0007:4",
+    "dialogue_id": "train-generated-recommend-0007",
+    "turn_index": 4,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-7",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-recommend-0008:2",
     "dialogue_id": "train-generated-recommend-0008",
     "turn_index": 2,
@@ -2614,6 +2834,40 @@
     "subset": "train",
     "review_reasons": [
       "clarification:filters.max_budget_eur"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0008:3",
+    "dialogue_id": "train-generated-recommend-0008",
+    "turn_index": 3,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-8",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0008:4",
+    "dialogue_id": "train-generated-recommend-0008",
+    "turn_index": 4,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-8",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {
@@ -2636,6 +2890,108 @@
     ]
   },
   {
+    "id": "train-generated-recommend-0009:3",
+    "dialogue_id": "train-generated-recommend-0009",
+    "turn_index": 3,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-9",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0009:4",
+    "dialogue_id": "train-generated-recommend-0009",
+    "turn_index": 4,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-9",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0010:3",
+    "dialogue_id": "train-generated-recommend-0010",
+    "turn_index": 3,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-10",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0010:4",
+    "dialogue_id": "train-generated-recommend-0010",
+    "turn_index": 4,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-10",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0011:3",
+    "dialogue_id": "train-generated-recommend-0011",
+    "turn_index": 3,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-11",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0011:4",
+    "dialogue_id": "train-generated-recommend-0011",
+    "turn_index": 4,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-11",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-recommend-0014:4",
     "dialogue_id": "train-generated-recommend-0014",
     "turn_index": 4,
@@ -2650,6 +3006,23 @@
     "subset": "train",
     "review_reasons": [
       "stratified_sample"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0015:3",
+    "dialogue_id": "train-generated-recommend-0015",
+    "turn_index": 3,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-15",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {
@@ -2704,6 +3077,108 @@
     ]
   },
   {
+    "id": "train-generated-recommend-0020:2",
+    "dialogue_id": "train-generated-recommend-0020",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-20",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0020:3",
+    "dialogue_id": "train-generated-recommend-0020",
+    "turn_index": 3,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-20",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0021:3",
+    "dialogue_id": "train-generated-recommend-0021",
+    "turn_index": 3,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-21",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0025:3",
+    "dialogue_id": "train-generated-recommend-0025",
+    "turn_index": 3,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-25",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0026:2",
+    "dialogue_id": "train-generated-recommend-0026",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-26",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0026:3",
+    "dialogue_id": "train-generated-recommend-0026",
+    "turn_index": 3,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-26",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-recommend-0027:3",
     "dialogue_id": "train-generated-recommend-0027",
     "turn_index": 3,
@@ -2735,6 +3210,23 @@
     "subset": "train",
     "review_reasons": [
       "stratified_sample"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0028:3",
+    "dialogue_id": "train-generated-recommend-0028",
+    "turn_index": 3,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-28",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {
@@ -2823,6 +3315,23 @@
     ]
   },
   {
+    "id": "train-generated-recommend-0045:2",
+    "dialogue_id": "train-generated-recommend-0045",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-5",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-recommend-0053:1",
     "dialogue_id": "train-generated-recommend-0053",
     "turn_index": 1,
@@ -2857,6 +3366,40 @@
     ]
   },
   {
+    "id": "train-generated-recommend-0057:2",
+    "dialogue_id": "train-generated-recommend-0057",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-17",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0058:2",
+    "dialogue_id": "train-generated-recommend-0058",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-18",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-recommend-0059:1",
     "dialogue_id": "train-generated-recommend-0059",
     "turn_index": 1,
@@ -2871,6 +3414,40 @@
     "subset": "train",
     "review_reasons": [
       "stratified_sample"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0060:2",
+    "dialogue_id": "train-generated-recommend-0060",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-20",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0066:2",
+    "dialogue_id": "train-generated-recommend-0066",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-26",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {
@@ -2959,6 +3536,57 @@
     ]
   },
   {
+    "id": "train-generated-recommend-0080:2",
+    "dialogue_id": "train-generated-recommend-0080",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-0",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0081:2",
+    "dialogue_id": "train-generated-recommend-0081",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-1",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0082:2",
+    "dialogue_id": "train-generated-recommend-0082",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-2",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-recommend-0089:1",
     "dialogue_id": "train-generated-recommend-0089",
     "turn_index": 1,
@@ -3027,6 +3655,40 @@
     ]
   },
   {
+    "id": "train-generated-recommend-0105:2",
+    "dialogue_id": "train-generated-recommend-0105",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-25",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0114:2",
+    "dialogue_id": "train-generated-recommend-0114",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-34",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-recommend-0115:2",
     "dialogue_id": "train-generated-recommend-0115",
     "turn_index": 2,
@@ -3041,6 +3703,57 @@
     "subset": "train",
     "review_reasons": [
       "stratified_sample"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0117:2",
+    "dialogue_id": "train-generated-recommend-0117",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-37",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0118:2",
+    "dialogue_id": "train-generated-recommend-0118",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-38",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0120:2",
+    "dialogue_id": "train-generated-recommend-0120",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-0",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {
@@ -3078,6 +3791,23 @@
     ]
   },
   {
+    "id": "train-generated-recommend-0129:2",
+    "dialogue_id": "train-generated-recommend-0129",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-9",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-recommend-0132:1",
     "dialogue_id": "train-generated-recommend-0132",
     "turn_index": 1,
@@ -3112,6 +3842,23 @@
     ]
   },
   {
+    "id": "train-generated-recommend-0137:2",
+    "dialogue_id": "train-generated-recommend-0137",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-17",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-recommend-0138:2",
     "dialogue_id": "train-generated-recommend-0138",
     "turn_index": 2,
@@ -3129,6 +3876,57 @@
     ]
   },
   {
+    "id": "train-generated-recommend-0139:2",
+    "dialogue_id": "train-generated-recommend-0139",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-19",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0140:2",
+    "dialogue_id": "train-generated-recommend-0140",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-20",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0141:2",
+    "dialogue_id": "train-generated-recommend-0141",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-21",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-recommend-0142:1",
     "dialogue_id": "train-generated-recommend-0142",
     "turn_index": 1,
@@ -3143,6 +3941,23 @@
     "subset": "train",
     "review_reasons": [
       "stratified_sample"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0142:2",
+    "dialogue_id": "train-generated-recommend-0142",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-22",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {
@@ -3214,6 +4029,23 @@
     ]
   },
   {
+    "id": "train-generated-recommend-0162:2",
+    "dialogue_id": "train-generated-recommend-0162",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-2",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-recommend-0163:2",
     "dialogue_id": "train-generated-recommend-0163",
     "turn_index": 2,
@@ -3228,6 +4060,23 @@
     "subset": "train",
     "review_reasons": [
       "stratified_sample"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0165:2",
+    "dialogue_id": "train-generated-recommend-0165",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-5",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {
@@ -3248,6 +4097,40 @@
     ]
   },
   {
+    "id": "train-generated-recommend-0177:2",
+    "dialogue_id": "train-generated-recommend-0177",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-17",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0178:2",
+    "dialogue_id": "train-generated-recommend-0178",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-18",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-recommend-0180:2",
     "dialogue_id": "train-generated-recommend-0180",
     "turn_index": 2,
@@ -3262,6 +4145,40 @@
     "subset": "train",
     "review_reasons": [
       "stratified_sample"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0186:2",
+    "dialogue_id": "train-generated-recommend-0186",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-26",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0189:2",
+    "dialogue_id": "train-generated-recommend-0189",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-29",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {
@@ -3316,6 +4233,23 @@
     ]
   },
   {
+    "id": "train-generated-recommend-0201:2",
+    "dialogue_id": "train-generated-recommend-0201",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-1",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-recommend-0202:1",
     "dialogue_id": "train-generated-recommend-0202",
     "turn_index": 1,
@@ -3330,6 +4264,23 @@
     "subset": "train",
     "review_reasons": [
       "stratified_sample"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0202:2",
+    "dialogue_id": "train-generated-recommend-0202",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-2",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {
@@ -3469,6 +4420,57 @@
     ]
   },
   {
+    "id": "train-generated-recommend-0225:2",
+    "dialogue_id": "train-generated-recommend-0225",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-25",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0234:2",
+    "dialogue_id": "train-generated-recommend-0234",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-34",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0235:2",
+    "dialogue_id": "train-generated-recommend-0235",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-35",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-recommend-0236:1",
     "dialogue_id": "train-generated-recommend-0236",
     "turn_index": 1,
@@ -3483,6 +4485,23 @@
     "subset": "train",
     "review_reasons": [
       "stratified_sample"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0237:2",
+    "dialogue_id": "train-generated-recommend-0237",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-37",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {
@@ -3503,6 +4522,40 @@
     ]
   },
   {
+    "id": "train-generated-recommend-0238:2",
+    "dialogue_id": "train-generated-recommend-0238",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-38",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0240:2",
+    "dialogue_id": "train-generated-recommend-0240",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-0",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-recommend-0246:2",
     "dialogue_id": "train-generated-recommend-0246",
     "turn_index": 2,
@@ -3517,6 +4570,23 @@
     "subset": "train",
     "review_reasons": [
       "stratified_sample"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0249:2",
+    "dialogue_id": "train-generated-recommend-0249",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-9",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {
@@ -3571,6 +4641,40 @@
     ]
   },
   {
+    "id": "train-generated-recommend-0257:2",
+    "dialogue_id": "train-generated-recommend-0257",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-17",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0258:2",
+    "dialogue_id": "train-generated-recommend-0258",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-18",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-recommend-0259:1",
     "dialogue_id": "train-generated-recommend-0259",
     "turn_index": 1,
@@ -3588,6 +4692,23 @@
     ]
   },
   {
+    "id": "train-generated-recommend-0259:2",
+    "dialogue_id": "train-generated-recommend-0259",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-19",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-recommend-0260:1",
     "dialogue_id": "train-generated-recommend-0260",
     "turn_index": 1,
@@ -3602,6 +4723,23 @@
     "subset": "train",
     "review_reasons": [
       "stratified_sample"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0260:2",
+    "dialogue_id": "train-generated-recommend-0260",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-20",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {
@@ -3724,6 +4862,40 @@
     ]
   },
   {
+    "id": "train-generated-recommend-0282:2",
+    "dialogue_id": "train-generated-recommend-0282",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-2",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0285:2",
+    "dialogue_id": "train-generated-recommend-0285",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-5",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-recommend-0289:2",
     "dialogue_id": "train-generated-recommend-0289",
     "turn_index": 2,
@@ -3755,6 +4927,74 @@
     "subset": "train",
     "review_reasons": [
       "stratified_sample"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0297:2",
+    "dialogue_id": "train-generated-recommend-0297",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-17",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0298:2",
+    "dialogue_id": "train-generated-recommend-0298",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-18",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0300:2",
+    "dialogue_id": "train-generated-recommend-0300",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-20",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0306:2",
+    "dialogue_id": "train-generated-recommend-0306",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-26",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {
@@ -3826,6 +5066,23 @@
     ]
   },
   {
+    "id": "train-generated-recommend-0317:2",
+    "dialogue_id": "train-generated-recommend-0317",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-37",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-recommend-0318:1",
     "dialogue_id": "train-generated-recommend-0318",
     "turn_index": 1,
@@ -3840,6 +5097,57 @@
     "subset": "train",
     "review_reasons": [
       "stratified_sample"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0320:2",
+    "dialogue_id": "train-generated-recommend-0320",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-0",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0321:2",
+    "dialogue_id": "train-generated-recommend-0321",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-1",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0322:2",
+    "dialogue_id": "train-generated-recommend-0322",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-2",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {
@@ -3894,6 +5202,23 @@
     ]
   },
   {
+    "id": "train-generated-recommend-0345:2",
+    "dialogue_id": "train-generated-recommend-0345",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-25",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-recommend-0346:2",
     "dialogue_id": "train-generated-recommend-0346",
     "turn_index": 2,
@@ -3928,6 +5253,40 @@
     ]
   },
   {
+    "id": "train-generated-recommend-0354:2",
+    "dialogue_id": "train-generated-recommend-0354",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-34",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0355:2",
+    "dialogue_id": "train-generated-recommend-0355",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-35",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-recommend-0356:1",
     "dialogue_id": "train-generated-recommend-0356",
     "turn_index": 1,
@@ -3942,6 +5301,40 @@
     "subset": "train",
     "review_reasons": [
       "stratified_sample"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0357:2",
+    "dialogue_id": "train-generated-recommend-0357",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-37",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0358:2",
+    "dialogue_id": "train-generated-recommend-0358",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-38",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {
@@ -3962,6 +5355,23 @@
     ]
   },
   {
+    "id": "train-generated-recommend-0360:2",
+    "dialogue_id": "train-generated-recommend-0360",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-0",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-recommend-0365:1",
     "dialogue_id": "train-generated-recommend-0365",
     "turn_index": 1,
@@ -3976,6 +5386,23 @@
     "subset": "train",
     "review_reasons": [
       "stratified_sample"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0369:2",
+    "dialogue_id": "train-generated-recommend-0369",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-9",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {
@@ -4030,6 +5457,74 @@
     ]
   },
   {
+    "id": "train-generated-recommend-0377:2",
+    "dialogue_id": "train-generated-recommend-0377",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-17",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0378:2",
+    "dialogue_id": "train-generated-recommend-0378",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-18",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0379:2",
+    "dialogue_id": "train-generated-recommend-0379",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-19",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0380:2",
+    "dialogue_id": "train-generated-recommend-0380",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-20",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-recommend-0381:2",
     "dialogue_id": "train-generated-recommend-0381",
     "turn_index": 2,
@@ -4044,6 +5539,23 @@
     "subset": "train",
     "review_reasons": [
       "stratified_sample"
+    ]
+  },
+  {
+    "id": "train-generated-recommend-0382:2",
+    "dialogue_id": "train-generated-recommend-0382",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "refine",
+    "family_id": "train-wording-root-recommend-22",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {
@@ -4370,6 +5882,25 @@
     ]
   },
   {
+    "id": "train-generated-similar-0006:2",
+    "dialogue_id": "train-generated-similar-0006",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "similar",
+    "family_id": "train-wording-root-similar-6",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [
+      192080
+    ],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-similar-0016:1",
     "dialogue_id": "train-generated-similar-0016",
     "turn_index": 1,
@@ -4384,6 +5915,25 @@
     "subset": "train",
     "review_reasons": [
       "stratified_sample"
+    ]
+  },
+  {
+    "id": "train-generated-similar-0016:2",
+    "dialogue_id": "train-generated-similar-0016",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "similar",
+    "family_id": "train-wording-root-similar-16",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [
+      344381
+    ],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {
@@ -4440,6 +5990,25 @@
     ]
   },
   {
+    "id": "train-generated-similar-0036:2",
+    "dialogue_id": "train-generated-similar-0036",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "similar",
+    "family_id": "train-wording-root-similar-36",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [
+      378293
+    ],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-similar-0044:1",
     "dialogue_id": "train-generated-similar-0044",
     "turn_index": 1,
@@ -4454,6 +6023,25 @@
     "subset": "train",
     "review_reasons": [
       "stratified_sample"
+    ]
+  },
+  {
+    "id": "train-generated-similar-0046:2",
+    "dialogue_id": "train-generated-similar-0046",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "similar",
+    "family_id": "train-wording-root-similar-6",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [
+      502670
+    ],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {
@@ -4493,6 +6081,25 @@
     ]
   },
   {
+    "id": "train-generated-similar-0056:2",
+    "dialogue_id": "train-generated-similar-0056",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "similar",
+    "family_id": "train-wording-root-similar-16",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [
+      105470
+    ],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-similar-0064:2",
     "dialogue_id": "train-generated-similar-0064",
     "turn_index": 2,
@@ -4509,6 +6116,25 @@
     "subset": "train",
     "review_reasons": [
       "stratified_sample"
+    ]
+  },
+  {
+    "id": "train-generated-similar-0066:2",
+    "dialogue_id": "train-generated-similar-0066",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "similar",
+    "family_id": "train-wording-root-similar-26",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [
+      153084
+    ],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {
@@ -4550,6 +6176,44 @@
     ]
   },
   {
+    "id": "train-generated-similar-0076:2",
+    "dialogue_id": "train-generated-similar-0076",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "similar",
+    "family_id": "train-wording-root-similar-36",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [
+      164770
+    ],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-similar-0086:2",
+    "dialogue_id": "train-generated-similar-0086",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "similar",
+    "family_id": "train-wording-root-similar-6",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [
+      318528
+    ],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-similar-0088:2",
     "dialogue_id": "train-generated-similar-0088",
     "turn_index": 2,
@@ -4588,6 +6252,44 @@
     ]
   },
   {
+    "id": "train-generated-similar-0096:2",
+    "dialogue_id": "train-generated-similar-0096",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "similar",
+    "family_id": "train-wording-root-similar-16",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [
+      326029
+    ],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
+    "id": "train-generated-similar-0106:2",
+    "dialogue_id": "train-generated-similar-0106",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "similar",
+    "family_id": "train-wording-root-similar-26",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [
+      495666
+    ],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "train-generated-similar-0108:2",
     "dialogue_id": "train-generated-similar-0108",
     "turn_index": 2,
@@ -4621,6 +6323,25 @@
     "subset": "train",
     "review_reasons": [
       "stratified_sample"
+    ]
+  },
+  {
+    "id": "train-generated-similar-0116:2",
+    "dialogue_id": "train-generated-similar-0116",
+    "turn_index": 2,
+    "split": "train",
+    "intent": "similar",
+    "family_id": "train-wording-root-similar-36",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [
+      284342
+    ],
+    "previously_reviewed": false,
+    "subset": "train",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {
@@ -5692,6 +7413,25 @@
     ]
   },
   {
+    "id": "val-generated-058:2",
+    "dialogue_id": "val-generated-058",
+    "turn_index": 2,
+    "split": "validation",
+    "intent": "similar",
+    "family_id": "val-similar-bank-01",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [
+      82442
+    ],
+    "previously_reviewed": false,
+    "subset": "validation",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "val-generated-059:1",
     "dialogue_id": "val-generated-059",
     "turn_index": 1,
@@ -5745,6 +7485,25 @@
     ]
   },
   {
+    "id": "val-generated-066:1",
+    "dialogue_id": "val-generated-066",
+    "turn_index": 1,
+    "split": "validation",
+    "intent": "similar",
+    "family_id": "val-similar-bank-09",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [
+      354362
+    ],
+    "previously_reviewed": false,
+    "subset": "validation",
+    "review_reasons": [
+      "changed_since_human_feedback"
+    ]
+  },
+  {
     "id": "val-generated-070:1",
     "dialogue_id": "val-generated-070",
     "turn_index": 1,
@@ -5780,6 +7539,25 @@
     "subset": "validation",
     "review_reasons": [
       "stratified_sample"
+    ]
+  },
+  {
+    "id": "val-generated-080:1",
+    "dialogue_id": "val-generated-080",
+    "turn_index": 1,
+    "split": "validation",
+    "intent": "similar",
+    "family_id": "val-similar-bank-07",
+    "kind": "synthetic",
+    "outcome": "passed",
+    "flags": [],
+    "player_ids": [
+      68863
+    ],
+    "previously_reviewed": false,
+    "subset": "validation",
+    "review_reasons": [
+      "changed_since_human_feedback"
     ]
   },
   {

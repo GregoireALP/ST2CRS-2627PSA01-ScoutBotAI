@@ -118,5 +118,10 @@
     "No cross-partition comparison performed by this isolated generator.",
     "Catalogue sampling does not guarantee a nonempty recommendation result.",
     "Tactical role is context only; no ranking effect is asserted."
-  ]
+  ],
+  "pre_review_output_sha256": "8970935ae33a52c64ca10b285e660d8aae4cffcfefb8cac63892c138b8b7e99e",
+  "output_sha256": "8b3ad786cbb1c0c5489365e99f6f892eb3a5ddba8ab7983d62eb54acd2f4766e",
+  "review_corrections_file": "review/corrections_validation.jsonl",
+  "review_corrections_sha256": "22b82aabae0b3b04786209b6bce2d48dac89939f6e8f904503cd5e2f8983a24f",
+  "reproducibility_check": "Recorded patches replay against archived generated originals; source generators apply the same partition-only patches before output."
 }

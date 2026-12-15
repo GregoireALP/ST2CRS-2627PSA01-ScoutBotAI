@@ -174,7 +174,7 @@ def review_progress(selected, decisions, hashes):
         split = required[identifier]["split"]
         if decision.get("dataset_sha256") != hashes[split]:
             raise ValueError(f"Review refers to a different dataset version: {identifier}")
-        if decision.get("reviewed_by") not in ("Anaëlle", "Grégoire") or not decision.get("date"):
+        if decision.get("reviewed_by") not in ("Anaëlle", "Anaëlle Pollart", "Grégoire") or not decision.get("date"):
             raise ValueError(f"A real reviewer and date are required: {identifier}")
         if decision["decision"] == "approved":
             accepted.add(identifier)
@@ -225,7 +225,7 @@ def write_reviews(selected, partitions, records):
                 pending = turn["target"]
     for subset in RATES:
         items = [item for item in selected if item["subset"] == subset and not item["previously_reviewed"]]
-        lines = [f"# Our {subset} review", "", "We check these candidates; human review is still pending. The context shows the last valid search and any pending request.", "",
+        lines = [f"# Our {subset} review", "", "We record our selected cases here and their approval status in decisions.jsonl. The context shows the last valid search and any pending request.", "",
                  "| ID | Necessary context | Coach request | Annotated criteria |", "| --- | --- | --- | --- |"]
         for item in items:
             row = lookup[item["dialogue_id"]]
@@ -275,10 +275,22 @@ def diversity_summary(rows):
             "budget_range_eur": [min(budgets), max(budgets)] if budgets else None}
 
 
+def verify_frozen_files(manifest, directory=FULL):
+    for name, expected in manifest["files_sha256"].items():
+        actual = hashlib.sha256((directory / name).read_bytes()).hexdigest()
+        if actual != expected:
+            raise ValueError(f"Frozen dataset changed: {name}")
+
+
 def main():
+    manifest_path = FULL / "dataset_manifest.json"
+    if manifest_path.exists():
+        verify_frozen_files(json.loads(manifest_path.read_text(encoding="utf-8")))
     partitions = {split: read_jsonl(FULL / f"{split}.jsonl") for split in ("train", "validation")}
     partitions["test"] = read_jsonl(FULL / "test_human.jsonl") + read_jsonl(FULL / "test_synthetic.jsonl")
-    (FULL / "test.jsonl").write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in partitions["test"]), encoding="utf-8")
+    test_text = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in partitions["test"])
+    if (FULL / "test.jsonl").read_text(encoding="utf-8") != test_text:
+        raise ValueError("Combined test differs from its subsets; no dataset file was overwritten")
     records, counts, errors = inspect_dialogues(partitions, load_catalogue())
     near = compare_partitions(partitions)
     by_id = {record["id"]: record for record in records}
@@ -286,6 +298,16 @@ def main():
         for identifier in (pair["id"], pair["other"]):
             by_id[identifier]["flags"].append("cross_partition_lexical_similarity")
     selected, sample_counts = prepare_samples(records)
+    feedback_path = FULL / "review/human_feedback_summary.json"
+    feedback = json.loads(feedback_path.read_text(encoding="utf-8")) if feedback_path.exists() else None
+    if feedback:
+        selected_by_id = {item["id"]: item for item in selected}
+        for correction in feedback["corrections"].values():
+            for identifier in correction["affected_context_ids"]:
+                record = by_id[identifier]
+                subset = "test_synthetic" if record["split"] == "test" else record["split"]
+                selected_by_id.setdefault(identifier, dict(record, subset=subset, review_reasons=["changed_since_human_feedback"]))
+        selected = sorted(selected_by_id.values(), key=lambda item: item["id"])
     write_reviews(selected, partitions, records)
     hashes = {split: hashlib.sha256((FULL / f"{split}.jsonl").read_bytes()).hexdigest() for split in QUOTAS}
     decision_file = FULL / "review/decisions.jsonl"
@@ -301,6 +323,8 @@ def main():
               "diversity": {split: diversity_summary(rows) for split, rows in partitions.items()},
               "sha256": hashes,
               "human_review_completed": complete, "fine_tuning_allowed": False}
+    report["human_feedback_received"] = feedback is not None
+    report["human_feedback_scope"] = feedback.get("scope") if feedback else None
     report["environment"] = {"python": sys.version.split()[0], "packages": {name: version(name) for name in ("pandas", "pydantic", "rapidfuzz", "pyarrow")}}
     write_json(FULL / "quality_report.json", report)
     write_json(FULL / "turn_checks.json", records)

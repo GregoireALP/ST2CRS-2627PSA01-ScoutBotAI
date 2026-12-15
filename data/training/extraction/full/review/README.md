@@ -1,6 +1,6 @@
 # Our human review checkpoint
 
-We have prepared all candidate targets and automatic checks. We have not completed the new human review. We review `train_review.md`, `validation_review.md` and `test_synthetic_review.md` before accepting the dataset.
+The initial review files were fully covered collectively by Anaëlle Pollart and Grégoire. Anaëlle Pollart has personally approved all 133 revised rows. All required decisions are recorded against their current dataset hashes. We review `train_review.md`, `validation_review.md` and `test_synthetic_review.md` before accepting the dataset.
 
 The compact tables show only the ID, necessary context, coach message and proposed criteria. Selection reasons remain in required_reviews.json. We check that the JSON has the intended meaning, includes expressed supported criteria, invents no criteria, preserves omitted fields and removes only explicitly deleted criteria. We also check that the wording sounds natural. A structurally valid annotation may still be wrong.
 
@@ -19,3 +19,9 @@ The other reviewer is Grégoire. A correction uses `needs_correction` instead of
 We rerun `venv\Scripts\python.exe -X utf8 -m src.data.check_extraction_dataset` after recording decisions. It rejects stale dataset versions, unknown IDs and missing reviewers. The status can become `accepted` only when automatic checks pass, every required decision is present and no correction remains pending. Model training still requires its separate authorisation.
 
 We do not send the test review, its messages or labels to the training wording generator. Test-only problems are reviewed as evaluation cases, not used to tune the model prompt or hyperparameters.
+
+## Collected feedback and revised version
+
+We received a collective human feedback summary from Anaëlle and Grégoire. We do not know the individual assignments or the exhaustive approved ID set. The targeted table is modified_examples.md, with 133 modified or context-affected rows. approval_scope.json proves which earlier contexts are unchanged. The earlier scope and revised rows are now explicitly confirmed. The ledger records final approval under Anaëlle Pollart, with the original collective basis kept separately. Patch files and archived originals preserve the changes separately for each partition.
+
+Final status: accepted, 436 versioned decisions approved, zero pending decisions. The dataset is frozen in dataset_manifest.json.

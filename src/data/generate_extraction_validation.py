@@ -139,6 +139,8 @@ POSITIONS = dict(zip(
 
 
 def build():
+    if (ROOT / "data/training/extraction/full/dataset_manifest.json").exists():
+        raise RuntimeError("Our dataset is frozen; regeneration requires an explicitly versioned revision")
     rng = random.Random(SEED)
     catalogue = load_catalogue()
     position_data = pd.read_parquet(ROOT / 'data/processed/players.parquet', columns=['player_id','Position'])
@@ -280,6 +282,8 @@ def build():
         for i,text in enumerate(bank):
             add([dict(user=text,target={'intent':intent})], f'{intent}-bank-{i:02d}')
 
+    from src.data.extraction_review_corrections import apply_corrections
+    rows = apply_corrections(rows, "validation")
     counts = Counter()
     clarifications = []
     for row in rows:

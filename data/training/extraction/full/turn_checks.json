@@ -33437,9 +33437,7 @@
     "family_id": "test-synthetic-family-099",
     "kind": "synthetic",
     "outcome": "clarification:players",
-    "flags": [
-      "clarification:players"
-    ],
+    "flags": [],
     "player_ids": [],
     "previously_reviewed": false
   },

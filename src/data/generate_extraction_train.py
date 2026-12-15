@@ -116,6 +116,8 @@ def make_row(intent, index, turns, wording):
 
 
 def build():
+    if (ROOT / "data/training/extraction/full/dataset_manifest.json").exists():
+        raise RuntimeError("Our dataset is frozen; regeneration requires an explicitly versioned revision")
     rng = random.Random(SEED)
     rows, input_hashes = read_inputs()
     original_rows = len(rows)
@@ -364,6 +366,8 @@ def build():
             rows.append(make_row(intent, index, [{"user": user, "target": {"intent": intent}}],
                                  f"{intent}:{index % len(bank)}"))
 
+    from src.data.extraction_review_corrections import apply_corrections
+    rows = apply_corrections(rows, "train")
     counts = Counter()
     lengths = Counter()
     clarification_count = 0

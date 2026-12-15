@@ -1,6 +1,6 @@
 # Full extraction dataset proposal
 
-Status: all 2,000 training, 240 validation and 300 test candidate targets are prepared and automatically checked. The 40 human and 260 synthetic test subsets are separate. New human review remains pending; step 4 is not yet accepted. Current reports and compact review tables are in full/.
+Status: step 4 accepted and dataset frozen at version 1.0. We have 2,000 training targets, 240 validation targets and 300 test targets, including 40 human and 260 synthetic targets. Anaëlle Pollart confirms the complete collective initial review and personally approves the revised version. The manifest and versioned decisions are in full/. No fine-tuning has started.
 
 ## Scope and counts
 
