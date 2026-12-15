@@ -26,6 +26,8 @@ Ne jamais supposer que le contexte d'une conversation précédente est encore à
 
 ## 3. Avant chaque tâche
 
+Dans les sessions d’Anaëlle, terminer chaque étape significative par un point de sauvegarde et indiquer explicitement si elle peut s’arrêter et passer le relais à Grégoire. Attendre son accord avant de commencer l’étape suivante. Pour limiter les lectures redondantes, consulter systématiquement les deux fichiers de contexte, puis les seuls supports et fichiers utiles à la tâche en cours.
+
 1. Lire `AGENTS.md` et la dernière version de `PROJECT_CONTEXT.md`.
 2. Vérifier l'état du repository, les derniers commits et les éventuelles modifications locales non sauvegardées.
 3. Récupérer la dernière version de `main` sans écraser les modifications locales.

@@ -4,7 +4,10 @@ import unittest
 from pathlib import Path
 
 import pandas as pd
+from pydantic import ValidationError
 
+from src.criteria_schema import ClarificationNeeded, CriteriaRequest, load_catalogue, update_search, validate_catalogue
+from src.data.join_players import normalize_text
 from src.extraction_pilot import dialogue_examples, read_dialogues
 
 
@@ -87,3 +90,42 @@ class TestExtractionPilot(unittest.TestCase):
         row["turns"][0]["target"] = {"intent": "similar", "players": [{"name": "Rodri"}]}
         with self.assertRaisesRegex(ValueError, "expected a clarification"):
             dialogue_examples(row, self.catalogue)
+
+
+class TestPublishedPilot(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        root = Path(__file__).resolve().parents[1]
+        folder = root / "data" / "training" / "extraction"
+        cls.dialogues = read_dialogues([
+            folder / "seeds_extraction.jsonl",
+            folder / "train_synthetic.jsonl",
+            folder / "pilot_validation.jsonl",
+        ])
+        cls.catalogue = load_catalogue(root / "data" / "processed" / "players.parquet")
+
+    def test_pilot_counts_and_targets(self):
+        for split, expected in (("train", 50), ("validation", 3)):
+            with self.subTest(split=split):
+                pairs = [pair for row in self.dialogues[split] for pair in dialogue_examples(row, self.catalogue)]
+                self.assertEqual(len(pairs), expected)
+
+    def test_published_age_conflict_without_clarify(self):
+        row = next(row for row in self.dialogues["validation"] if row["id"] == "pilote-val-02")
+        active = CriteriaRequest.model_validate(row["turns"][0]["target"])
+        changes = dict(row["turns"][1]["target"])
+        changes.pop("clarify")
+        with self.assertRaisesRegex(ValidationError, "min_age must not exceed max_age"):
+            update_search(active, CriteriaRequest.model_validate(changes))
+        with self.assertRaises(ClarificationNeeded) as error:
+            update_search(active, CriteriaRequest.model_validate(row["turns"][1]["target"]))
+        self.assertEqual(error.exception.field, "filters.min_age")
+        self.assertEqual((active.filters.min_age, active.filters.max_age), (25, 30))
+
+    def test_published_dembele_reference(self):
+        names = self.catalogue["Name"].map(normalize_text)
+        matches = self.catalogue.loc[names.str.contains(r"\bdembele\b"), "player_id"]
+        self.assertEqual(matches.tolist(), [288230])
+        row = next(row for row in self.dialogues["train"] if row["id"] == "pilote-s15")
+        complete = CriteriaRequest.model_validate(row["turns"][1]["target"])
+        self.assertEqual(validate_catalogue(complete, self.catalogue)[1], [288230, 433177])
