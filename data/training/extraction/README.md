@@ -7,7 +7,8 @@ Le futur modèle Qwen2.5-1.5B-Instruct apprendra à produire une cible par deman
 | Emplacement | Contenu |
 | --- | --- |
 | `seeds_extraction.jsonl` | Demandes originales écrites par Anaëlle et Grégoire. Les annotations rédigées avec assistance sont signalées et relues. |
-| `train_synthetic.jsonl` | Variantes à produire ultérieurement à partir des seules familles d’entraînement. |
+| `train_synthetic.jsonl` | Variantes du pilote produites à partir des seules familles d’entraînement. |
+| `pilot_validation.jsonl` | Dialogues originaux réservés à l’évaluation du pilote. |
 | `test_extraction.jsonl` | Test indépendant, rédigé sans consulter les exemples ou les prompts de génération, et réservé à l’évaluation. |
 
 Les exemples manuels portent un champ `split` qui permet de construire les ensembles d’entraînement et de validation à partir des familles retenues. Les exports destinés au notebook seront dérivés de ces fichiers. Les exemples pédagogiques de ce guide sont exclus des trois ensembles.
@@ -20,7 +21,7 @@ Le format est du JSONL UTF-8. Chaque ligne est un objet JSON et représente un d
 | `family_id` | Identifiant du scénario d’origine, partagé par toutes ses paraphrases ou variantes, y compris si plusieurs tours en dérivent. |
 | `split` | `train`, `validation` ou `test`. `demo` est réservé aux exercices hors corpus de ce guide. |
 | `source.kind` | `manual` pour le texte écrit par un membre du binôme, `synthetic` pour une variante produite avec un modèle, `demo` pour une illustration non retenue. |
-| `source.utterances_by` et `source.annotation` | Provenance du texte et mode de rédaction de l’annotation. `annotation` vaut `human` ou `assisted` selon le travail effectué. |
+| `source.utterances_by` et `source.annotation` | Provenance du texte et mode de rédaction de l’annotation. `annotation` vaut `human`, `assisted` ou `generated` selon le travail effectué. |
 | `source.review_status` et `source.reviewed_by` | Relecture `pending` ou `approved`, avec le nom de la personne qui a confirmé l’annotation. Seules les lignes approuvées sont éligibles à un export d’entraînement. |
 | `turns[].user` | Texte original du coach. |
 | `turns[].target` | Objet JSON attendu pour ce tour. Les champs absents restent absents. `null` indique une suppression explicite dans un affinage. |
@@ -77,6 +78,10 @@ with path.open(encoding="utf-8") as file:
 
 ## Cadre académique et passage à Colab
 
-Les consignes officielles imposent une contribution personnelle et des références pour les idées externes. Le binôme écrit les demandes initiales et contrôle les annotations. Dans le rapport, indiquer ce que le générateur et l’assistance à l’annotation ont apporté, ainsi que l’origine des exemples de test. La V2 rapporte que la génération à partir d’exemples humains est autorisée. La confirmation du sujet et du modèle libre affiné, du périmètre exact de génération admis et du format de déclaration attendu reste à consigner à partir d’un échange avec la professeure. Les TP servent de références techniques et leurs fichiers restent dans `references/`.
+Les consignes officielles imposent une contribution personnelle et des références pour les idées externes. Le binôme écrit les demandes initiales et contrôle les annotations. Dans le rapport, indiquer ce que le générateur et l’assistance à l’annotation ont apporté, ainsi que l’origine des exemples de test. Le 15 décembre 2026, Anaëlle a confirmé que la professeure autorise les variantes synthétiques pour le pilote avec provenance et relecture humaine. Le format de déclaration attendu dans le rapport reste à consigner. Les TP servent de références techniques et leurs fichiers restent dans `references/`.
 
-Le passage à Colab est prévu après la validation d’un petit lot d’environ 50 couples d’entraînement, une vérification d’exemples réservés à l’évaluation, et la préparation du notebook. L’essai V2 prévoit QLoRA et une époque pour contrôler la chaîne de chargement, l’exécution sur GPU et la sauvegarde puis le rechargement de l’adaptateur. La qualité d’extraction sera appréciée ultérieurement sur le test indépendant, avec le taux de JSON valides et des critères corrects avant/après. Le notebook, le GPU et les résultats d’exécution restent à préparer.
+### Règles de génération du pilote
+
+Conserver la logique de chacun des six dialogues de départ et écrire quelques variantes. Changer les formulations et, dans le scénario d’origine, les postes ou préférences applicables, les bornes ou les références vérifiées dans le catalogue. Faire figurer explicitement dans le texte chaque changement qui apparaît dans le JSON. Pour les dialogues multi-tours, garder le rôle du tour suivant et laisser les clés absentes intactes. Les relances apparaissent dans le contexte des tours suivants. Reprendre le `family_id` et indiquer le dialogue d’origine dans `source.parent_id`. Vérifier Pydantic et le catalogue, puis laisser le statut en attente jusqu’à la relecture humaine. Les dialogues de validation ne servent pas à produire des variantes.
+
+Le lot du pilote comprend neuf cibles issues des exemples initiaux et 41 cibles synthétiques. Les deux dialogues originaux de validation représentent trois cibles. Le [notebook Colab](../../../notebooks/01_pilote_qlora.ipynb) charge uniquement les dialogues approuvés et contrôle la séparation. L’essai V2 prévoit QLoRA et une époque pour contrôler le chargement, l’exécution sur GPU et la sauvegarde puis le rechargement de l’adaptateur. La qualité d’extraction sera appréciée ultérieurement sur le test indépendant, avec le taux de JSON valides et des critères corrects avant/après.
