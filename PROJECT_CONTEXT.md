@@ -20,6 +20,8 @@ Message du coach → critères JSON ou relance → validation Pydantic → filtr
 
 ## 4. Fichiers et arborescence
 
+`ROADMAP.md` complète la feuille de route V2 avec les décisions de préparation du rendu. Le PDF original reste conservé dans `references/`.
+
 | Emplacement | Rôle observé |
 | --- | --- |
 | `AGENTS.md`, `PROJECT_CONTEXT.md` | Règles communes et mémoire du projet |
@@ -268,7 +270,17 @@ Anaëlle a validé l'initialisation le 14 décembre 2026. Le 15 décembre, elle 
 - Trois tests de régression sont ajoutés dans `TestPublishedPilot`, pour les volumes et annotations du corpus réel, la contradiction sans `clarify` et Dembélé. Commande exécutée avec le Python 3.11.9 du venv, `python -X utf8 -m unittest discover -s tests -v`. **30 tests passent**. `python -m pip check` ne signale aucun conflit. Les 11 cellules de code du notebook passent l’analyse syntaxique et ne contiennent aucune sortie d’exécution.
 - Étape locale terminée. Les modifications de cette reprise portent sur `tests/test_extraction_pilot.py`, `AGENTS.md` et ce journal. Sauvegarde locale sur la base de `49b022b`, publication par Anaëlle à effectuer. Le corpus et le notebook publiés restent utilisables. Le passage à Colab, le contrôle du masquage avec le vrai tokenizer et l’exécution GPU constituent l’étape suivante, à démarrer après accord d’Anaëlle. Elle peut s’arrêter ici et transmettre le projet à Grégoire après publication.
 
+### 15 décembre 2026 à 18 h 33 — Anaëlle — Style pédagogique et préparation du rendu
+
+- Anaëlle demande l’application permanente au binôme d’une rédaction technique en anglais simple, avec `we` et `our` dans les Markdown. Le niveau et la structure des TP restent les références. Les explications présentent la démarche, les choix et les résultats constatés. Les contrôles utiles à la fiabilité et à la reproductibilité restent conservés. Les consignes d’exécution et les instructions adressées aux assistants devront être retirées des notebooks destinés au rendu. Ces règles sont ajoutées à la section 7 d’`AGENTS.md`.
+- Le notebook QLoRA est un essai technique à revoir après validation de son entraînement. Sa rédaction actuelle est trop proche d’un tutoriel d’exécution et contient des explications en français. La version locale et la session Colab en cours ne sont pas modifiées pendant cette tâche. Aucun résultat de GPU, d’entraînement ou de rechargement n’a été communiqué et validé à ce stade.
+- Une étape obligatoire de revue du code et du dossier de rendu est ajoutée dans `ROADMAP.md` et dans la section 14 d’`AGENTS.md`. Aucun fichier de feuille de route modifiable n’existait dans le dépôt. Le nouveau fichier complète la V2 sans modifier le PDF original. Le nettoyage est planifié en fin de développement, avant le rendu, dans le temps de préparation du code prévu le 3 janvier.
+- Le dossier final exclura les fichiers internes de coordination, les temporaires et les diagnostics inutiles. `AGENTS.md` et `PROJECT_CONTEXT.md` seront conservés séparément pour le suivi. Les tests nécessaires, les instructions de reproduction, les sources et la déclaration honnête de l’assistance IA restent à conserver dans le rendu. Aucune suppression définitive ni modification d’historique n’est autorisée sans accord explicite du binôme.
+- Base vérifiée sur GitHub et localement, `7934f5f`, sans contribution ultérieure observée sur `main`. Changements documentaires locaux dans `AGENTS.md`, `PROJECT_CONTEXT.md` et `ROADMAP.md`. Le point de reprise reste l’essai QLoRA et ses sorties réelles. Après publication de ces consignes, Anaëlle peut s’arrêter et passer le relais avec le dernier état de la session Colab consigné.
+
 ## 10. Décisions et écarts documentaires
+
+- Le 15 décembre, la rédaction technique destinée au rendu est fixée en anglais simple, à la première personne du pluriel pour expliquer la démarche. Les notebooks d’essai seront revus après validation des expériences. L’étape finale de nettoyage et de vérification du dossier remis est obligatoire et détaillée dans `ROADMAP.md`.
 
 - À partir de la reprise du pilote, Anaëlle décide de continuer ou de passer le relais à la fin de chaque étape significative. L’assistant indique explicitement le point d’arrêt possible et attend son accord avant l’étape suivante.
 
@@ -338,6 +350,8 @@ Sous Windows sur le poste d'Anaëlle, `venv\Scripts\python.exe` exécute Python 
 Versions utilisées lors du rejeu du 15 décembre. pandas 3.1.2, pyarrow 26.0.1, RapidFuzz 3.14.7, Unidecode 1.4.0 et NumPy 2.4.6. `python-dateutil` 4.0.0 et `tzdata` 2026.6 ont été installés comme dépendances transitives de pandas. Les métadonnées de l’export existant indiquent également pandas 3.1.2 et Arrow 26.0.1. `requirements.txt` conserve les déclarations existantes.
 
 ## 14. Suite et transmission au binôme
+
+Conserver le notebook technique pendant son exécution sur Colab. Après validation du premier entraînement, reprendre sa rédaction en anglais simple et sa structure à partir des TP. En fin de développement, effectuer l’étape de préparation du rendu décrite dans `ROADMAP.md`, puis vérifier le dossier remis avec les deux membres.
 
 Le pilote est publié dans `49b022b` et ses contrôles locaux sont terminés, avec 30 tests réussis. Après publication du compte rendu de reprise et accord pour continuer, ouvrir `notebooks/01_pilote_qlora.ipynb` dans Colab. Procéder par étapes avec points d’arrêt, d’abord le GPU, l’installation, les données et le vrai tokenizer, puis l’entraînement et enfin le rechargement. Relever le GPU, la loss, les résultats avant/après et conserver `resultats.json` pour compléter le journal. Préparer séparément le test final indépendant, les futurs exemples de Grégoire et les mini-fiches tactiques. Le format de déclaration du protocole IA dans le rapport reste à consigner. Le moteur devra appliquer les filtres à `Position`, `Preferred foot`, `Age`, `League`, `Team` et `market_value_ref_eur` après résolution. Le dialogue persistant devra mémoriser les demandes incomplètes et n’enregistrer un état de recherche qu’après validation de sa structure et du catalogue.
 

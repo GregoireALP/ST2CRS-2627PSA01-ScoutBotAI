@@ -138,6 +138,18 @@ Le code doit correspondre au niveau de deux étudiants en dernière année d'éc
 
 Les techniques avancées nécessaires aux innovations (QLoRA, RAG, ChromaDB, GMM, etc.) restent autorisées. Utiliser les bibliothèques adaptées et une implémentation compréhensible. Expliquer les notions nouvelles plutôt que d'ajouter de la complexité sans justification.
 
+### Langue, démarche et documents destinés au rendu
+
+Ces règles s’appliquent à Anaëlle, à Grégoire et aux assistants qui les accompagnent pendant toutes les sessions.
+
+- Rédiger en anglais les Markdown des notebooks, les commentaires, les docstrings et la documentation technique destinée au rendu. Les échanges et les fichiers internes de coordination peuvent rester en français. Préserver la langue des demandes de coach et des données lorsque cela correspond à la tâche du modèle.
+- Employer `we` et `our` dans les explications pour présenter la démarche collective, avec un vocabulaire simple et naturel. Expliquer ce que le binôme réalise, pourquoi et comment il interprète les résultats réellement observés.
+- Les Markdown des notebooks expliquent l’expérience. Réserver les consignes d’ouverture, d’exécution et d’accompagnement aux échanges ou à une documentation d’utilisation adaptée. Retirer les instructions adressées aux assistants des fichiers de rendu.
+- S’inspirer de la structure et du niveau des notebooks de TP. Garder un code direct et pédagogique. Évaluer l’utilité des fonctions, abstractions, assertions et mécanismes techniques avant de les ajouter. Conserver les contrôles nécessaires à la validité des calculs, à la fiabilité et à la reproductibilité.
+- Identifier les notebooks d’essai et les fichiers prévus pour le rendu. Le notebook `notebooks/01_pilote_qlora.ipynb` est actuellement un essai technique. Sa simplification et sa rédaction en anglais seront revues après validation du premier entraînement, avec vérification de son fonctionnement.
+- Préserver une présentation honnête de l’assistance IA. Anaëlle et Grégoire participent aux choix, relisent les résultats et doivent pouvoir expliquer et modifier chaque partie. L’usage de `we` ne remplace pas la déclaration de l’assistance utilisée.
+- Pendant l’exécution du pilote dans Colab, attendre la fin et la validation de l’essai avant de modifier sa rédaction ou son organisation.
+
 ### Commentaires dans le code Python
 
 - Rédiger les commentaires en anglais simple et en minuscules.
@@ -268,3 +280,14 @@ Conserver dans `PROJECT_CONTEXT.md` les explications, résultats, références e
 Une tâche ne peut pas être déclarée entièrement terminée tant que son travail, sa documentation et son statut de validation ne sont pas sauvegardés. Si la synchronisation n'est pas possible, le signaler explicitement et fournir les éléments à intégrer.
 
 Ces règles s'appliquent jusqu'à la finalisation de ScoutBot. Aucune information importante pour la poursuite du projet ne doit rester uniquement dans une conversation privée.
+
+## 14. Préparation et vérification obligatoires du rendu final
+
+La feuille de route comporte une étape dédiée au nettoyage et à la vérification du rendu, décrite dans `ROADMAP.md`, complément de la V2 conservée dans les références locales. Effectuer cette étape à la fin du développement, avant la remise du code.
+
+- Préparer un dossier de rendu contenant les notebooks, scripts, données autorisées, tests et documents utiles au fonctionnement et à la reproduction des résultats.
+- Conserver séparément `AGENTS.md` et `PROJECT_CONTEXT.md` pour le suivi du binôme et les exclure du dossier remis à la professeure.
+- Examiner les fichiers temporaires, scripts de diagnostic et fichiers de travail destinés aux assistants pour identifier ceux qui sont inutiles au rendu. Conserver les tests nécessaires à la validation du projet.
+- Retirer du dossier de rendu les consignes destinées aux assistants, les imports inutilisés, les duplications et les commentaires superflus. Harmoniser la documentation technique et les notebooks en anglais simple avec `we` et `our`.
+- Vérifier le lancement à partir des dépendances documentées, les tests, les résultats annoncés et la compréhension du code par les deux membres. Documenter honnêtement l’aide de l’IA, les sources et les licences.
+- Préserver les fichiers de coordination pendant le développement. Toute suppression définitive et toute modification de l’historique Git exigent l’accord explicite du binôme. La préparation du dossier de rendu ne constitue pas une autorisation de suppression des originaux.
