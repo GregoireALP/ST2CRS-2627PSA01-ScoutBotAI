@@ -1,0 +1,242 @@
+{
+  "commit": "7934f5f93472bd63e9b292a61605a649e13956f1",
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+  "seed": 42,
+  "python": "3.13.18",
+  "torch": "2.14.1+cu130",
+  "cuda": "13.0",
+  "gpu": "Tesla T4",
+  "packages": {
+    "transformers": "4.57.6",
+    "trl": "0.24.0",
+    "peft": "0.18.1",
+    "accelerate": "1.12.0",
+    "bitsandbytes": "0.49.2",
+    "datasets": "4.4.2"
+  },
+  "training": {
+    "train_runtime": 45.3939,
+    "train_samples_per_second": 1.101,
+    "train_steps_per_second": 0.286,
+    "total_flos": 103212175193088.0,
+    "train_loss": 0.8127921109016125,
+    "epoch": 1.0,
+    "global_step": 13,
+    "epochs": 1,
+    "updated_weights": 112,
+    "batch_size": 1,
+    "gradient_accumulation_steps": 4,
+    "learning_rate": 0.0001
+  },
+  "train_ids": [
+    "ana-001:1",
+    "ana-002:1",
+    "ana-002:2",
+    "ana-003:1",
+    "ana-003:2",
+    "ana-004:1",
+    "ana-005:1",
+    "ana-006:1",
+    "ana-006:2",
+    "pilote-s01:1",
+    "pilote-s02:1",
+    "pilote-s03:1",
+    "pilote-s04:1",
+    "pilote-s05:1",
+    "pilote-s06:1",
+    "pilote-s07:1",
+    "pilote-s08:1",
+    "pilote-s09:1",
+    "pilote-s09:2",
+    "pilote-s10:1",
+    "pilote-s10:2",
+    "pilote-s11:1",
+    "pilote-s11:2",
+    "pilote-s12:1",
+    "pilote-s12:2",
+    "pilote-s13:1",
+    "pilote-s13:2",
+    "pilote-s14:1",
+    "pilote-s14:2",
+    "pilote-s15:1",
+    "pilote-s15:2",
+    "pilote-s16:1",
+    "pilote-s16:2",
+    "pilote-s17:1",
+    "pilote-s17:2",
+    "pilote-s18:1",
+    "pilote-s18:2",
+    "pilote-s19:1",
+    "pilote-s20:1",
+    "pilote-s21:1",
+    "pilote-s22:1",
+    "pilote-s23:1",
+    "pilote-s24:1",
+    "pilote-s25:1",
+    "pilote-s26:1",
+    "pilote-s27:1",
+    "pilote-s28:1",
+    "pilote-s28:2",
+    "pilote-s29:1",
+    "pilote-s29:2"
+  ],
+  "validation_ids": [
+    "pilote-val-01:1",
+    "pilote-val-02:1",
+    "pilote-val-02:2"
+  ],
+  "before": [
+    {
+      "id": "pilote-val-01:1",
+      "target": {
+        "intent": "recommend",
+        "filters": {
+          "league": "Bundesliga",
+          "club": "FC Bayern München"
+        },
+        "preferences": {
+          "attributes": [
+            "PAS"
+          ]
+        },
+        "clarify": "filters.position"
+      },
+      "output": "```json\n{\n  \"filters\": {\n    \"position\": \"MIDFIELDER\",\n    \"club\": \"Bayern Munich\",\n    \"league\": \"Bundesliga\",\n    \"foot\": \"Right\",\n    \"attributes\": {\n      \"passing\": \"Good\"\n    }\n  }\n}\n```",
+      "json_conforme": false,
+      "intent_correct": false,
+      "cible_exacte": false
+    },
+    {
+      "id": "pilote-val-02:1",
+      "target": {
+        "intent": "recommend",
+        "filters": {
+          "position": "ST",
+          "min_age": 25,
+          "max_age": 30
+        }
+      },
+      "output": "```json\n{\n  \"filters\": {\n    \"min_age\": 25,\n    \"max_age\": 30\n  }\n}\n```",
+      "json_conforme": false,
+      "intent_correct": false,
+      "cible_exacte": false
+    },
+    {
+      "id": "pilote-val-02:2",
+      "target": {
+        "intent": "refine",
+        "filters": {
+          "max_age": 22
+        },
+        "clarify": "filters.min_age"
+      },
+      "output": "{\"intent\":\"refine\",\"filters\":{\"min_age\":22}}",
+      "json_conforme": true,
+      "intent_correct": true,
+      "cible_exacte": false
+    }
+  ],
+  "after": [
+    {
+      "id": "pilote-val-01:1",
+      "target": {
+        "intent": "recommend",
+        "filters": {
+          "league": "Bundesliga",
+          "club": "FC Bayern München"
+        },
+        "preferences": {
+          "attributes": [
+            "PAS"
+          ]
+        },
+        "clarify": "filters.position"
+      },
+      "output": "```json\n{\n  \"filters\": {\n    \"position\": \"MIDFIELDER\",\n    \"club\": \"Bayern Munich\",\n    \"league\": \"Bundesliga\",\n    \"foot\": \"Right\",\n    \"attributes\": {\n      \"passing\": \"Good\"\n    }\n  }\n}\n```",
+      "json_conforme": false,
+      "intent_correct": false,
+      "cible_exacte": false
+    },
+    {
+      "id": "pilote-val-02:1",
+      "target": {
+        "intent": "recommend",
+        "filters": {
+          "position": "ST",
+          "min_age": 25,
+          "max_age": 30
+        }
+      },
+      "output": "```json\n{\n  \"filters\": {\n    \"min_age\": 25,\n    \"max_age\": 30\n  }\n}\n```",
+      "json_conforme": false,
+      "intent_correct": false,
+      "cible_exacte": false
+    },
+    {
+      "id": "pilote-val-02:2",
+      "target": {
+        "intent": "refine",
+        "filters": {
+          "max_age": 22
+        },
+        "clarify": "filters.min_age"
+      },
+      "output": "{\"intent\":\"refine\",\"filters\":{\"min_age\":22}}",
+      "json_conforme": true,
+      "intent_correct": true,
+      "cible_exacte": false
+    }
+  ],
+  "after_reload": [
+    {
+      "id": "pilote-val-01:1",
+      "target": {
+        "intent": "recommend",
+        "filters": {
+          "league": "Bundesliga",
+          "club": "FC Bayern München"
+        },
+        "preferences": {
+          "attributes": [
+            "PAS"
+          ]
+        },
+        "clarify": "filters.position"
+      },
+      "output": "```json\n{\n  \"filters\": {\n    \"position\": \"MIDFIELDER\",\n    \"club\": \"Bayern Munich\",\n    \"league\": \"Bundesliga\",\n    \"foot\": \"Right\",\n    \"attributes\": {\n      \"passing\": \"Good\"\n    }\n  }\n}\n```",
+      "json_conforme": false,
+      "intent_correct": false,
+      "cible_exacte": false
+    },
+    {
+      "id": "pilote-val-02:1",
+      "target": {
+        "intent": "recommend",
+        "filters": {
+          "position": "ST",
+          "min_age": 25,
+          "max_age": 30
+        }
+      },
+      "output": "```json\n{\n  \"filters\": {\n    \"min_age\": 25,\n    \"max_age\": 30\n  }\n}\n```",
+      "json_conforme": false,
+      "intent_correct": false,
+      "cible_exacte": false
+    },
+    {
+      "id": "pilote-val-02:2",
+      "target": {
+        "intent": "refine",
+        "filters": {
+          "max_age": 22
+        },
+        "clarify": "filters.min_age"
+      },
+      "output": "{\"intent\":\"refine\",\"filters\":{\"min_age\":22}}",
+      "json_conforme": true,
+      "intent_correct": true,
+      "cible_exacte": false
+    }
+  ]
+}
