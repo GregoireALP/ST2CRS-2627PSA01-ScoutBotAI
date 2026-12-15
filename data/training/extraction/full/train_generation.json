@@ -1,0 +1,744 @@
+{
+  "split": "train",
+  "seed": 26121501,
+  "provider": "Codex",
+  "model": null,
+  "script": "src/data/generate_extraction_train.py",
+  "input_sha256": {
+    "data/training/extraction/seeds_extraction.jsonl": "f53e60ca0f0ba7b6849f7c87471bf39ea61d9edda359bc89dd228887badd842f",
+    "data/training/extraction/train_synthetic.jsonl": "5f479792bd93ee6f725558f5b5dc69c658c8448f95e040f214ced8b8a95683f7",
+    "data/training/extraction/incoming/train_extra_candidates.jsonl": "85e3f55529210db462de11584cc6e75d78d8239e3f32eaa5a910f15dca24b613"
+  },
+  "output_sha256": "ea802c14b4620a81632addbdfd43da9ecd10ebc0a1c0fe49683aed8180bbcdae",
+  "targets": 2000,
+  "dialogues": 1420,
+  "intent_counts": {
+    "recommend": 600,
+    "similar": 350,
+    "refine": 450,
+    "compare": 300,
+    "tactical_advice": 150,
+    "out_of_scope": 150
+  },
+  "preserved_input_dialogues": 47,
+  "preserved_input_targets": 68,
+  "new_targets": 1932,
+  "new_dialogues": 1373,
+  "dialogue_turn_counts": {
+    "1": 891,
+    "2": 493,
+    "3": 21,
+    "4": 15
+  },
+  "generated_unique_contexts": 1932,
+  "multi_turn_targets": 1109,
+  "families": 218,
+  "maximum_targets_per_family": 27,
+  "authored_wording_roots": {
+    "recommend": 40,
+    "similar": 40,
+    "compare": 40,
+    "refine": 60,
+    "tactical_advice": 40,
+    "out_of_scope": 40,
+    "missing_reference_drafts": 20
+  },
+  "method": "Hybrid: Codex wrote 280 French wording roots in this isolated TRAIN context; seeded Python samples catalogue references and structured criteria, fills wording slots, and appends exact criterion phrases. Rows were not individually model-generated. Parameterizations of each reusable initial wording root share a generated family; they are not manual seeds. All dialogue turns retain that root's family ancestry. Age limits span 17–40; budgets include euro amounts, sub-million values and fractional millions. Null edits delete active or explicitly pending criteria. PlayStyles are observed for the primary position and tactical role wording follows a position-compatible map. No cross-partition inputs were read.",
+  "review": "New rows remain pending; inherited statuses and all existing texts/targets are preserved. No new human review has been claimed.",
+  "checks": {
+    "pydantic": "passed",
+    "dialogue_examples": "passed",
+    "catalogue": "passed",
+    "intent_quotas": "passed",
+    "generated_context_uniqueness": "passed",
+    "clarification_state_preservation": "passed",
+    "clarification_turns": 142,
+    "grounded_null_edits": 93,
+    "position_play_styles_and_roles": "passed",
+    "contradiction_merge_ablation_cases": 5
+  },
+  "clarification_scenarios": [
+    {
+      "id": "train-generated-recommend-0000",
+      "turn": 2,
+      "expected": "explicit contradictory age proposal; clarify before changing valid state"
+    },
+    {
+      "id": "train-generated-recommend-0000",
+      "turn": 3,
+      "expected": "explicitly abandon proposed minimum; remove minimum and set new maximum"
+    },
+    {
+      "id": "train-generated-recommend-0001",
+      "turn": 2,
+      "expected": "explicit contradictory age proposal; clarify before changing valid state"
+    },
+    {
+      "id": "train-generated-recommend-0001",
+      "turn": 3,
+      "expected": "explicitly abandon proposed minimum; remove minimum and set new maximum"
+    },
+    {
+      "id": "train-generated-recommend-0002",
+      "turn": 2,
+      "expected": "explicit contradictory age proposal; clarify before changing valid state"
+    },
+    {
+      "id": "train-generated-recommend-0002",
+      "turn": 3,
+      "expected": "explicitly abandon proposed minimum; remove minimum and set new maximum"
+    },
+    {
+      "id": "train-generated-recommend-0003",
+      "turn": 2,
+      "expected": "explicit contradictory age proposal; clarify before changing valid state"
+    },
+    {
+      "id": "train-generated-recommend-0003",
+      "turn": 3,
+      "expected": "explicitly abandon proposed minimum; remove minimum and set new maximum"
+    },
+    {
+      "id": "train-generated-recommend-0004",
+      "turn": 2,
+      "expected": "explicit contradictory age proposal; clarify before changing valid state"
+    },
+    {
+      "id": "train-generated-recommend-0004",
+      "turn": 3,
+      "expected": "explicitly abandon proposed minimum; remove minimum and set new maximum"
+    },
+    {
+      "id": "train-generated-recommend-0005",
+      "turn": 2,
+      "expected": "unspecified budget delta; preserve previous valid state"
+    },
+    {
+      "id": "train-generated-recommend-0006",
+      "turn": 2,
+      "expected": "unspecified budget delta; preserve previous valid state"
+    },
+    {
+      "id": "train-generated-recommend-0007",
+      "turn": 2,
+      "expected": "unspecified budget delta; preserve previous valid state"
+    },
+    {
+      "id": "train-generated-recommend-0008",
+      "turn": 2,
+      "expected": "unspecified budget delta; preserve previous valid state"
+    },
+    {
+      "id": "train-generated-recommend-0009",
+      "turn": 2,
+      "expected": "unspecified budget delta; preserve previous valid state"
+    },
+    {
+      "id": "train-generated-similar-0000",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0002",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0004",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0006",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0008",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0010",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0012",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0014",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0016",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0018",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0020",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0022",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0024",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0026",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0028",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0030",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0032",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0034",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0036",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0038",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0040",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0042",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0044",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0046",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0048",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0050",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0052",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0054",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0056",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0058",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0060",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0062",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0064",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0066",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0068",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0070",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0072",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0074",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0076",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0078",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0080",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0082",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0084",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0086",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0088",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0090",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0092",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0094",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0096",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0098",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0100",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0102",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0104",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0106",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0108",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0110",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0112",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0114",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0116",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-similar-0118",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0000",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0002",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0004",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0006",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0008",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0010",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0012",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0014",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0016",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0018",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0020",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0022",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0024",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0026",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0028",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0030",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0032",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0034",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0036",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0038",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0040",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0042",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0044",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0046",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0048",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0050",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0052",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0054",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0056",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0058",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0060",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0062",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0064",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0066",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0068",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0070",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0072",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0074",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0076",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0078",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0080",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0082",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0084",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0086",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0088",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0090",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0092",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0094",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0096",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0098",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0100",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0102",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0104",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0106",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0108",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0110",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0112",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0114",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0116",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    },
+    {
+      "id": "train-generated-compare-0118",
+      "turn": 1,
+      "expected": "missing reference; ask before catalogue search; next turn supplies full request"
+    }
+  ],
+  "limits": [
+    "Parameterized wording banks still have repeated syntax; lexical roots are not 1932 independently written utterances.",
+    "Catalogue validation checks supported labels and references, not whether filters yield a nonempty recruitment shortlist.",
+    "Tactical role is retained as context; no implemented ranking benefit is claimed.",
+    "Contradictions are identified by clarify before merging; update_search itself rejects an invalid age merge with ValueError.",
+    "Cross-partition leakage and human semantic review must be checked separately outside this isolated generation context."
+  ]
+}

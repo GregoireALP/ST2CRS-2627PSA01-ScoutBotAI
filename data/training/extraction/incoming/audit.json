@@ -1,0 +1,125 @@
+{
+  "status": "human_test_annotations_finalised",
+  "automatic_checks": "All 83 received turns inspected; 79 proposed JSON targets pass strict Pydantic and four targets remain intentionally unresolved.",
+  "counts": {
+    "train_extra_candidates.jsonl": {
+      "dialogues": 12,
+      "turns": 18,
+      "schema_valid_targets": 18,
+      "clarifications": 3,
+      "categories": {}
+    },
+    "test_candidates.jsonl": {
+      "dialogues": 54,
+      "turns": 65,
+      "schema_valid_targets": 61,
+      "clarifications": 6,
+      "categories": {
+        "robustness": 19,
+        "core": 40,
+        "ambiguous": 1,
+        "context_required": 4,
+        "duplicate": 1
+      }
+    }
+  },
+  "core_intents": {
+    "recommend": 13,
+    "compare": 4,
+    "tactical_advice": 12,
+    "refine": 2,
+    "out_of_scope": 5,
+    "similar": 4
+  },
+  "provisional_synthetic_test_needed": {
+    "recommend": 62,
+    "similar": 46,
+    "compare": 46,
+    "refine": 63,
+    "tactical_advice": 18,
+    "out_of_scope": 25
+  },
+  "near_duplicates": [
+    {
+      "ids": [
+        "test-s1-07:1",
+        "test-s3-20:1"
+      ],
+      "ratio": 91.94
+    }
+  ],
+  "semantic_similarity_review": [
+    {
+      "ids": [
+        "test-s1-01:1",
+        "test-s2-01:1"
+      ],
+      "reason": "Similar right-back recruitment situation; confirm independent authorship."
+    },
+    {
+      "ids": [
+        "test-s2-06:1",
+        "test-s3-02:1"
+      ],
+      "reason": "Similar Vitinha request with a relative budget; keep reserved and review family ancestry."
+    },
+    {
+      "ids": [
+        "test-s1-13:1",
+        "test-s2-05:1",
+        "test-s3-07:1"
+      ],
+      "reason": "Related tall target-forward situations; height is outside the current contract."
+    }
+  ],
+  "confirmed_human_targets": 40,
+  "raw_test_messages": 65,
+  "cross_pilot_near_duplicates": [],
+  "duplicate_check_limit": "No lexical match at this threshold does not prove semantic independence. Human provenance and family review remain required.",
+  "protected_existing_sha256": {
+    "seeds_extraction.jsonl": "f53e60ca0f0ba7b6849f7c87471bf39ea61d9edda359bc89dd228887badd842f",
+    "train_synthetic.jsonl": "5f479792bd93ee6f725558f5b5dc69c658c8448f95e040f214ced8b8a95683f7",
+    "pilot_validation.jsonl": "0a878a36c1406dff4ec2b836ac937796e6a84dfbef1ff46a41543b771fa3aa1d"
+  },
+  "catalogue_sha256": "569a285ae3e14d9db14d9ec082dc3e65cc611190fe60863e38403381c052ff2b",
+  "human_authorship_reported_messages": 65,
+  "confirmed_human_targets_definition": "40 primary independent human targets accepted through the documented assisted annotation review; all other received test messages remain reserved outside the primary score.",
+  "human_decisions": {
+    "reported_test_authors": [
+      "Anaëlle",
+      "Grégoire"
+    ],
+    "core_selection_principle": "approved",
+    "robustness_retention": "approved",
+    "strict_budget_bounds": "approved",
+    "explosive_acceleration": "approved",
+    "technical_ball_control_dribbling": "approved",
+    "mendes_clarification": "approved",
+    "ederson": "keep ambiguity",
+    "test-s1-08": "keep both recommend and tactical_advice interpretations",
+    "synthetic_complement": "260 provisional",
+    "test_wording_ai_assistance": false,
+    "test_independence_from_training": "confirmed by Anaëlle",
+    "train-extra-02": "Stamina and Standing Tackle approved",
+    "test-s1-06": "Vision then replacement with Strength approved",
+    "test-s1-17": "DEF and Short Passing approved",
+    "test-s1-16": "Stamina confirmed by Anaëlle; PAC and Acceleration proposals superseded"
+  },
+  "independent_human_origin_confirmed_messages": 65,
+  "provisional_primary_human_targets": 40,
+  "human_test_export": {
+    "path": "full/test_human.jsonl",
+    "sha256": "89fcef40b7e50bc24696b80e638e9847156c207b1e1274d77c0718cf3256f084",
+    "dialogues": 38,
+    "targets": 40,
+    "policy": "Keep reserved for final evaluation. Do not send examples to training or synthetic-test generation."
+  },
+  "synthetic_test_needed": {
+    "recommend": 62,
+    "similar": 46,
+    "compare": 46,
+    "refine": 63,
+    "tactical_advice": 18,
+    "out_of_scope": 25
+  }
+}

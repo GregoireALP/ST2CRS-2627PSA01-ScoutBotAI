@@ -1,0 +1,19 @@
+{
+  "received_date": "2026-12-15",
+  "source_sha256": "de263652bd7a3bd119be4e51bc4c0e81b6b481ad8936ff4be796e8a0e15e6bc2",
+  "training_dialogues": 12,
+  "training_targets": 18,
+  "test_dialogues": 54,
+  "test_messages": 65,
+  "provenance": "Anaëlle reports GPT-6.2 as training generator. Anaëlle confirms joint human authorship of the three test series by herself and Grégoire, no AI wording assistance and no reuse of training examples or variants. Annotations are AI-assisted.",
+  "original_text_policy": "Coach messages are preserved exactly, including spelling and punctuation.",
+  "training_use": "No test text is permitted in training or generation prompts.",
+  "validation_receipt": {
+    "source": "User message on 15 December 2026, separate from the attachment checksum above",
+    "dialogues": 6,
+    "turns": 10,
+    "reported_generator": "ChatGPT GPT-6.2",
+    "wording": "synthetic, separate conversation reported",
+    "review": "assisted wording review, final acceptance pending"
+  }
+}

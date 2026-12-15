@@ -38,6 +38,13 @@ Dans les sessions d’Anaëlle, terminer chaque étape significative par un poin
 
 Ne modifier que les éléments nécessaires à la tâche. En cas d'incohérence entre le code et la documentation, vérifier l'état réel du code et signaler l'écart.
 
+### Économie de crédits dans les sessions d’Anaëlle
+
+- Lire systématiquement `AGENTS.md`, puis les sections pertinentes de `PROJECT_CONTEXT.md` et `ROADMAP.md`. Consulter seulement les supports et fichiers utiles à la tâche, sans répéter les audits déjà validés si leurs entrées n’ont pas changé.
+- Regrouper les lectures indépendantes, analyser les grands fichiers avec des scripts simples dans le venv et afficher des statistiques ou extraits ciblés. Limiter les recherches Internet aux besoins réels.
+- Préférer les modifications ciblées et les comptes rendus courts. Référencer les analyses détaillées plutôt que les recopier dans le journal.
+- Préserver la qualité, la diversité des données, les tests nécessaires et la compréhension du binôme. L’économie de crédits ne justifie pas de réduire ces exigences.
+
 ## 4. Organisation GitHub — branche unique main
 
 Tout le développement est réalisé directement sur `main`. Ne pas créer de branches de développement séparées. Ne pas imposer de workflow de pull requests.

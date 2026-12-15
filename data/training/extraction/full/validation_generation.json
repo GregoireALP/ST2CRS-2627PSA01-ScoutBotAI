@@ -1,0 +1,122 @@
+{
+  "seed": 15421,
+  "script": "src/data/generate_extraction_validation.py",
+  "counts": {
+    "recommend": 60,
+    "refine": 60,
+    "similar": 40,
+    "compare": 40,
+    "tactical_advice": 20,
+    "out_of_scope": 20
+  },
+  "targets": 240,
+  "dialogues": 166,
+  "existing_targets": 13,
+  "new_targets": 227,
+  "multi_turn_targets": 145,
+  "multi_turn_target_share": 0.6041666666666666,
+  "dialogue_lengths": {
+    "1": 95,
+    "2": 69,
+    "3": 1,
+    "4": 1
+  },
+  "wording_method": "We combine fresh AI-written French scenario banks with seeded Python catalogue sampling. The banks are embedded in the script. Roots are reused within validation only; wording is not free-form generation per row. We read only the validation seeds and catalogue, never training or test examples. No human review of generated rows is claimed.",
+  "wording_roots": 126,
+  "review_status": "pending",
+  "provider": "Codex",
+  "model": "unknown",
+  "checks": [
+    "Pydantic on every target",
+    "catalogue labels and references",
+    "stateful refinement merge",
+    "exact intent quotas",
+    "generated null deletions refer to active fields",
+    "generated PlayStyles sampled from requested primary position",
+    "generated tactical roles follow a position map"
+  ],
+  "expected_clarifications": [
+    {
+      "id": "pilote-val-01:1",
+      "field": "filters.position"
+    },
+    {
+      "id": "pilote-val-02:2",
+      "field": "filters.min_age"
+    },
+    {
+      "id": "val-extra-01:1",
+      "field": "filters.position"
+    },
+    {
+      "id": "val-extra-02:1",
+      "field": "players"
+    },
+    {
+      "id": "val-extra-03:1",
+      "field": "players"
+    },
+    {
+      "id": "val-generated-001:2",
+      "field": "filters.min_age"
+    },
+    {
+      "id": "val-generated-002:2",
+      "field": "filters.max_budget_eur"
+    },
+    {
+      "id": "val-generated-057:1",
+      "field": "players"
+    },
+    {
+      "id": "val-generated-058:1",
+      "field": "players"
+    },
+    {
+      "id": "val-generated-059:1",
+      "field": "players"
+    },
+    {
+      "id": "val-generated-060:1",
+      "field": "players"
+    },
+    {
+      "id": "val-generated-061:1",
+      "field": "players"
+    },
+    {
+      "id": "val-generated-062:1",
+      "field": "players"
+    },
+    {
+      "id": "val-generated-089:1",
+      "field": "players"
+    },
+    {
+      "id": "val-generated-090:1",
+      "field": "players"
+    },
+    {
+      "id": "val-generated-091:1",
+      "field": "players"
+    },
+    {
+      "id": "val-generated-092:1",
+      "field": "players"
+    },
+    {
+      "id": "val-generated-093:1",
+      "field": "players"
+    },
+    {
+      "id": "val-generated-094:1",
+      "field": "players"
+    }
+  ],
+  "limitations": [
+    "Generated rows require human semantic review.",
+    "No cross-partition comparison performed by this isolated generator.",
+    "Catalogue sampling does not guarantee a nonempty recommendation result.",
+    "Tactical role is context only; no ranking effect is asserted."
+  ]
+}
