@@ -237,3 +237,7 @@ __marimo__/
 *.p12
 *.tmp
 *.swp
+
+# local model weights and archives
+models/
+*.zip

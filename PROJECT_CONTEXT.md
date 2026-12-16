@@ -35,6 +35,7 @@ Message du coach → critères JSON ou relance → validation Pydantic → filtr
 | `data/processed/players.parquet`, `data/processed/to_review.csv` | Export joint et liste de cas à examiner, versionnés |
 | `.python-version`, `requirements.txt` | Python 3.11.9 et dépendances locales des données et de Pydantic |
 | `references/`, `venv/` | Références pédagogiques et environnement d'Anaëlle, ignorés par Git |
+| `models/` | Poids locaux ignorés par Git ; `models/pilot_20261215_173640/` contient l’adaptateur du pilote, le notebook exécuté et une copie de `resultats.json` (poste de Grégoire) |
 
 ## 5. Données et jointure
 
@@ -396,6 +397,13 @@ Anaëlle a validé l'initialisation le 14 décembre 2026. Le 15 décembre, elle 
 - Vérifications exécutées dans le venv avec -B pour éviter de recréer les caches : `python -B -X utf8 -m src.data.check_extraction_dataset` donne accepted, quotas 2000/240/300 et zéro décision en attente ; `python -B -X utf8 -m unittest discover -s tests` donne 53 tests réussis. Vérification SHA-256 avant/après des cinq datasets et du registre humain, inchangés. Les deux générateurs sont importés puis leur garde de gel est testée : ils refusent correctement de régénérer v1.0, sans aucune écriture de données. Le checker ne recrée pas les fichiers retirés. `git diff --check` ne signale pas de problème.
 - README et ROADMAP alignés, journal historique conservé : les anciens chemins cités dans les entrées précédentes décrivent l’état d’alors et restent récupérables dans Git. Grégoire dispose des données gelées, du contrat et du prompt existants, des sources/correctifs, de la provenance, des tests et du pilote pour préparer l’étape 5 après accord explicite. Le notebook final reste à préparer lors de cette prochaine étape ; aucun entraînement ou développement de l’étape 5 effectué pendant ce nettoyage. Travail sauvegardé localement, prêt pour publication manuelle et relais.
 
+### 16 décembre 2026 à 14 h 14 — Grégoire — Reprise du relais et récupération de l’adaptateur pilote
+
+- Reprise sur `main` propre, local = `origin/main` = `8358c61`, sans contribution ultérieure observée. Lecture d’`AGENTS.md` et du contexte. Prochaine étape identifiée : étape 5, fine-tuning QLoRA définitif sur le corpus gelé v1.0, non commencée.
+- Réception de l’archive `scoutbot_pilote_20261215_173640.zip` (adaptateur LoRA, tokenizer, `resultats.json`) et du notebook pilote exécuté transmis par Anaëlle. Contenu de l’archive listé avant extraction, puis extraction dans `models/pilot_20261215_173640/adapter/` ; notebook copié sous `models/pilot_20261215_173640/01_pilote_qlora_executed.ipynb`, sans remplacer `notebooks/01_pilote_qlora.ipynb` versionné. `adapter_config.json` et `adapter_model.safetensors` (4,4 Mo) présents.
+- Le `resultats.json` de l’archive a le même contenu JSON que `results/pilot_20261215_173640/resultats.json` ; seules les fins de ligne diffèrent. Recherche simple de jetons ou d’adresses dans le notebook exécuté : aucune occurrence.
+- Ajout de `models/` et `*.zip` au `.gitignore` pour empêcher la publication des poids et archives ; `git status` ne montre que `.gitignore` modifié. Aucun test lancé (aucun code modifié), aucun entraînement.
+
 ## 10. Décisions et écarts documentaires
 
 - Le 15 décembre, la rédaction technique destinée au rendu est fixée en anglais simple, à la première personne du pluriel pour expliquer la démarche. Les notebooks d’essai seront revus après validation des expériences. L’étape finale de nettoyage et de vérification du dossier remis est obligatoire et détaillée dans `ROADMAP.md`.
@@ -471,7 +479,7 @@ Versions utilisées lors du rejeu du 15 décembre. pandas 3.1.2, pyarrow 26.0.1,
 
 Conserver le notebook technique pendant son exécution sur Colab. Après validation du premier entraînement, reprendre sa rédaction en anglais simple et sa structure à partir des TP. En fin de développement, effectuer l’étape de préparation du rendu décrite dans `ROADMAP.md`, puis vérifier le dossier remis avec les deux membres.
 
-Le premier essai QLoRA est validé techniquement. Ses exports ont été examinés sur la base de `5f15d9c`, sans contribution ultérieure observée sur GitHub. Les 30 tests locaux passent. Le rapport et son analyse sont conservés dans `results/pilot_20261215_173640/`. L’archive avec l’adaptateur et le notebook exécuté restent sur le Bureau d’Anaëlle. Prévoir leur transmission séparée à Grégoire, car les poids ne sont pas publiés dans Git. Aucun nouvel entraînement n’est nécessaire pour terminer cette étape.
+Le premier essai QLoRA est validé techniquement. Ses exports ont été examinés sur la base de `5f15d9c`, sans contribution ultérieure observée sur GitHub. Les 30 tests locaux passent. Le rapport et son analyse sont conservés dans `results/pilot_20261215_173640/`. L’archive avec l’adaptateur et le notebook exécuté ont été transmis à Grégoire le 16 décembre et sont rangés localement dans `models/pilot_20261215_173640/`, ignoré par Git ; les poids ne sont pas publiés dans Git. Aucun nouvel entraînement n’est nécessaire pour terminer cette étape.
 
 Point d’arrêt atteint, Anaëlle peut publier le compte rendu, puis passer le relais. Attendre son accord avant la révision pédagogique du notebook ou toute autre étape. Le notebook technique reste inchangé pendant cette validation. Le corpus complet, l’entraînement définitif et le test final indépendant ne sont pas commencés. Le moteur devra appliquer les filtres à `Position`, `Preferred foot`, `Age`, `League`, `Team` et `market_value_ref_eur` après résolution. Le dialogue persistant devra mémoriser les demandes incomplètes et n’enregistrer un état de recherche qu’après validation de sa structure et du catalogue.
 
