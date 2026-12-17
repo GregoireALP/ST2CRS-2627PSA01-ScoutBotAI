@@ -31,6 +31,7 @@ Message du coach → critères JSON ou relance → validation Pydantic → filtr
 | `data/training/extraction/train_synthetic.jsonl`, `data/training/extraction/pilot_validation.jsonl` | Variantes et dialogues réservés au pilote QLoRA |
 | `notebooks/01_pilote_qlora.ipynb`, `src/extraction_pilot.py`, `tests/test_extraction_pilot.py` | Notebook Colab, préparation des couples et contrôles du corpus |
 | `notebooks/02_qlora_extraction.ipynb`, `src/extraction_training.py`, `tests/test_extraction_training.py` | Étape 5 : notebook d’entraînement final (Colab), chargement du corpus gelé, prompts du test et métriques d’extraction |
+| `src/dialogue.py`, `tests/test_dialogue.py` | Boucle de dialogue : extraction, validation, affinage, moteur et réponse par gabarit |
 | `src/recommender.py`, `tests/test_recommender.py` | Moteur de recommandation : filtres stricts, score par percentiles, similarité cosinus et comparaison |
 | `data/manual/manual_matches.csv` | Quatre correspondances validées, par nom et club EA FC puis identifiant Transfermarkt |
 | `data/raw/` | Quatre CSV sources versionnés |
@@ -175,6 +176,13 @@ Les fonctions de `src/recommender.py` reçoivent la requête canonique et les id
 - `similar_players(request, reference_id, players, top_k=5)` (intention `similar`). Calcule la similarité cosinus, de 0 à 100, sur les 29 notes détaillées de joueur de champ, ou sur les 5 notes de gardien si la référence est un gardien. Les notes sont standardisées sur l’ensemble des joueurs de champ ou des gardiens. Les candidats peuvent jouer au poste demandé, ou à défaut au poste principal de la référence, qui est exclue. Les filtres stricts s’appliquent ensuite. Le pied préféré ne sert qu’à départager les égalités.
 - `compare_players(player_ids, players)` : renvoie un tableau à deux colonnes `Nom (club)` avec les informations du joueur, les 6 notes résumées et, si l’un des deux est gardien, les notes de gardien.
 - `preferences.tactical_role` n’est pas encore utilisé par le moteur.
+
+### Boucle de dialogue mise en œuvre le 17 décembre 2026
+
+- `new_state()` crée l’état d’une conversation : `{"messages": [], "search": None, "compare_draft": None}`. `answer(message, state, extract, players, catalogue, top_k=5)` traite un message du coach, modifie l’état sur place et renvoie `{"reply", "request", "results", "clarify"}`.
+- `extract(messages) -> str` est un paramètre. Il reçoit `[system: SYSTEM_PROMPT] + historique + message actuel` et renvoie le texte JSON. Dans l’historique, chaque réponse de l’assistant reprend le format d’entraînement : le JSON du tour, suivi de `\nRelance visible : <question>` si une précision a été demandée. Le modèle fine-tuné voit donc le même contexte qu’à l’entraînement. Les tests utilisent des JSON écrits à la main ; le modèle sera branché à cet endroit.
+- Enchaînement : validation Pydantic (en cas d’échec, demande de reformuler) ; `update_search` pour `recommend`, `similar` et `refine` ; `validate_catalogue` ; appel au moteur ; réponse par gabarit. `search` n’est mis à jour qu’après une validation réussie. Une `ClarificationNeeded` déclenche une question en français. Si un nom de joueur est ambigu, la question liste les clubs. Une modification incohérente (`ValueError`) laisse la recherche inchangée. Une comparaison incomplète est gardée dans `compare_draft` et complétée avec `add_comparison_player`. `tactical_advice` et `out_of_scope` ont pour l’instant une réponse fixe (RAG à venir).
+- Toutes les réponses sont rédigées par gabarit en français. Les chiffres viennent uniquement de la base, avec la mention que les valeurs marchandes sont des estimations Transfermarkt au 27 septembre 2024.
 
 ## 8. Avancement et répartition
 
@@ -435,6 +443,15 @@ Anaëlle a validé l'initialisation le 14 décembre 2026. Le 15 décembre, elle 
 - Essais manuels via `validate_catalogue` puis le moteur. Défenseur central de 26 ans maximum, 35 M€, Jumping, Heading Accuracy et Interceptions : 1. Ibañez (92 en Jumping, 99e percentile). Joueurs similaires à Rodri (Manchester City) de 25 ans maximum : Rice 86,8, Tchouaméni 81,6, Palacios 77,2. Ailier gauche pied droit en LaLiga : Mbappé (ST, alternatif LW) et Pedri (CM, alternatif LW) apparaissent à cause des postes alternatifs EA FC. Ces essais vérifient la cohérence, ils ne constituent pas une évaluation de pertinence.
 - Tests : suite complète, 71 tests, 70 réussis. Le seul échec est le test de fins de ligne déjà signalé (`test_extraction_intake`).
 - Prochaines étapes : brancher le moteur sur l’extraction (base ou adaptateur) et sur `update_search`, puis rédiger les réponses avec les chiffres et préparer l’évaluation de pertinence prévue par la V2.
+
+### 17 décembre 2026 — Grégoire — Boucle de dialogue (premier bout-en-bout)
+
+- Objectif : relier l’extraction, le contrat, `update_search` et le moteur pendant l’entraînement Colab. État : implémenté et testé avec un extracteur simulé ; le modèle n’est pas encore branché. Base : `origin/main` = `e2227cb`.
+- Ajout de `src/dialogue.py` (contrat en section 7). Constat préalable sur le corpus : après une relance, le tour suivant est une demande complète de même intention (60 `similar` → `similar`, 60 `compare` → `compare`, 11 `refine` → `refine` dans train). La boucle ne fusionne donc pas de brouillon, sauf pour une comparaison complétée par un seul nom, où `add_comparison_player` sert de filet de sécurité.
+- Ajout de `tests/test_dialogue.py` (7 scénarios sur la vraie base avec un extracteur scripté) : recommandation, affinage de l’âge puis suppression du budget par `null` ; Rodri ambigu, avec une question qui cite Manchester City et Real Betis puis une similarité, en vérifiant que le second prompt respecte le format d’entraînement (system, user, assistant avec « Relance visible », user) ; recherche conservée après une clarification ; comparaison complétée en deux tours ; affinage sans recherche ; affinage incohérent (âge minimum 25 puis maximum 20) qui laisse la recherche intacte ; JSON invalide, hors sujet, question tactique et résultat vide.
+- Démonstration manuelle en 5 tours (défenseur central fort de la tête, puis gaucher, puis Rodri, Rodri de City et comparaison Haaland/Mbappé) : réponses lisibles, et tous les chiffres affichés viennent de la base.
+- Tests : suite complète, 78 tests, 77 réussis. L’échec restant est le test de fins de ligne déjà signalé.
+- Prochaines étapes : brancher l’extracteur (Qwen de base, puis l’adaptateur) via une fonction `extract`, puis faire l’interface Streamlit sur `answer`, le RAG tactique pour `tactical_advice`, et l’évaluation de pertinence.
 
 ## 10. Décisions et écarts documentaires
 
