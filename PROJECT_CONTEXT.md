@@ -186,7 +186,7 @@ Les fonctions de `src/recommender.py` reçoivent la requête canonique et les id
 
 ## 8. Avancement et répartition
 
-Étape 4 terminée et publiée dans `bbee480`, dataset v1.0 inchangé et accepté. Nettoyage local après autorisation explicite d’Anaëlle : 73 → 53 fichiers du projet, 44 → 25 dans data/training/extraction, 21 fichiers supprimés et un README racine regroupant sept documents. Douze caches supprimés ; environnement, 17 références et runtime local ignoré conservés. Les cinq datasets et le registre de décisions gardent leurs empreintes. Les 53 tests passent. Les preuves utiles, sources de reproduction, trois instantanés de correctifs et résultats du pilote restent présents. Étape 5 en cours depuis le 16 décembre (Grégoire) : `notebooks/02_qlora_extraction.ipynb` est prêt et testé hors GPU, l’entraînement sur Colab reste à lancer.
+Étape 4 terminée et publiée dans `bbee480`, dataset v1.0 inchangé et accepté. Nettoyage local après autorisation explicite d’Anaëlle : 73 → 53 fichiers du projet, 44 → 25 dans data/training/extraction, 21 fichiers supprimés et un README racine regroupant sept documents. Douze caches supprimés ; environnement, 17 références et runtime local ignoré conservés. Les cinq datasets et le registre de décisions gardent leurs empreintes. Les 53 tests passent. Les preuves utiles, sources de reproduction, trois instantanés de correctifs et résultats du pilote restent présents. Étape 5 en cours depuis le 16 décembre (Grégoire) : `notebooks/02_qlora_extraction.ipynb` est prêt et l’entraînement a été lancé sur Colab, résultats pas encore reçus. Le 17 décembre, le moteur de recommandation et la boucle de dialogue ont été ajoutés. Le tableau d’état complet et les actions de reprise se trouvent en section 14.
 
 Au début de l’implémentation du 15 décembre 2026, `main`, `origin/main` et GitHub pointent sur `5e2e38f`, qui publie la finalisation par Anaëlle de la jointure réalisée par Grégoire dans `1a94eea`. La base finale et le contrat sont validés par Anaëlle. Le contrat et ses fonctions de validation locales se trouvent en section 7. Le dialogue complet, l’extraction, le moteur de recommandation, le RAG, les archétypes et l’interface restent à faire.
 
@@ -453,6 +453,10 @@ Anaëlle a validé l'initialisation le 14 décembre 2026. Le 15 décembre, elle 
 - Tests : suite complète, 78 tests, 77 réussis. L’échec restant est le test de fins de ligne déjà signalé.
 - Prochaines étapes : brancher l’extracteur (Qwen de base, puis l’adaptateur) via une fonction `extract`, puis faire l’interface Streamlit sur `answer`, le RAG tactique pour `tactical_advice`, et l’évaluation de pertinence.
 
+### 17 décembre 2026 — Grégoire — Mise à jour du relais pour Anaëlle
+
+- La section 14, la section 8, `ROADMAP.md` et le README indiquaient encore « étape 5 non commencée ». La section 14 est réécrite : tableau d’état par brique, actions de reprise pour Anaëlle (tests, trois décisions à confirmer, test de fins de ligne, proposition de répartition à valider), ordre des étapes restantes et contraintes toujours valables. L’ancien contenu de la section 14 reste consultable dans Git et ses contraintes encore valables sont reprises. `ROADMAP.md` gagne une section « Step 5 and first end-to-end chatbot ». Le statut, l’arborescence et le relais du README sont actualisés. Aucun code modifié.
+
 ## 10. Décisions et écarts documentaires
 
 - Le 17 décembre 2026, Grégoire décide pour le moteur : poste principal ou alternatif accepté, le principal passant devant à score égal ; joueur sans valeur marchande conservé avec un avertissement sous un filtre de budget ; pied fort lu dans `Preferred foot` d’EA FC, qui est toujours Left ou Right. Transfermarkt indique `both` pour 21 joueurs, et les deux sources se contredisent pour Rui Silva. Ces choix sont à confirmer avec Anaëlle.
@@ -529,13 +533,38 @@ Versions utilisées lors du rejeu du 15 décembre. pandas 3.1.2, pyarrow 26.0.1,
 
 ## 14. Suite et transmission au binôme
 
-Conserver le notebook technique pendant son exécution sur Colab. Après validation du premier entraînement, reprendre sa rédaction en anglais simple et sa structure à partir des TP. En fin de développement, effectuer l’étape de préparation du rendu décrite dans `ROADMAP.md`, puis vérifier le dossier remis avec les deux membres.
+### État au 17 décembre 2026 (relais de Grégoire)
 
-Le premier essai QLoRA est validé techniquement. Ses exports ont été examinés sur la base de `5f15d9c`, sans contribution ultérieure observée sur GitHub. Les 30 tests locaux passent. Le rapport et son analyse sont conservés dans `results/pilot_20261215_173640/`. L’archive avec l’adaptateur et le notebook exécuté ont été transmis à Grégoire le 16 décembre et sont rangés localement dans `models/pilot_20261215_173640/`, ignoré par Git ; les poids ne sont pas publiés dans Git. Aucun nouvel entraînement n’est nécessaire pour terminer cette étape.
+| Brique | Statut | Où |
+| --- | --- | --- |
+| Base joueurs, contrat Pydantic, corpus d’extraction v1.0 gelé | Testé et validé | `data/processed/`, `src/criteria_schema.py`, `data/training/extraction/full/` |
+| Étape 5 : fine-tuning QLoRA définitif | **En cours** : notebook prêt, entraînement lancé par Grégoire sur Colab, résultats pas encore reçus | `notebooks/02_qlora_extraction.ipynb`, `src/extraction_training.py` |
+| Moteur de recommandation (`recommend`, `similar`, `compare`) | Implémenté et testé, pertinence pas encore évaluée | `src/recommender.py` |
+| Boucle de dialogue (bout-en-bout avec réponses par gabarit) | Implémentée et testée avec un extracteur simulé, modèle pas encore branché | `src/dialogue.py` |
+| Branchement du LLM local (fonction `extract`) | À faire, attend l’adaptateur | — |
+| Interface Streamlit | À faire | — |
+| RAG tactique (~30 fiches sourcées, ChromaDB) | À faire | — |
+| Archétypes GMM, évaluation de pertinence, rapport, slides | À faire | — |
 
-Point d’arrêt atteint, Anaëlle peut publier le compte rendu, puis passer le relais. Attendre son accord avant la révision pédagogique du notebook ou toute autre étape. Le notebook technique reste inchangé pendant cette validation. Le corpus complet, l’entraînement définitif et le test final indépendant ne sont pas commencés. Le moteur devra appliquer les filtres à `Position`, `Preferred foot`, `Age`, `League`, `Team` et `market_value_ref_eur` après résolution. Le dialogue persistant devra mémoriser les demandes incomplètes et n’enregistrer un état de recherche qu’après validation de sa structure et du catalogue.
+### À faire par Anaëlle à la reprise
 
-La prochaine action est la publication manuelle par Anaëlle de la simplification du dépôt, puis le passage de relais à Grégoire. Le README racine contient désormais les instructions, la provenance, les résultats du pilote et le protocole du corpus. Les anciens chemins cités dans le journal sont des références historiques conservées dans Git ; la table de fichiers et le README décrivent l’arborescence actuelle. L’étape 4 est close sans décision humaine restante. Préserver la version 1.0 et vérifier dataset_manifest.json avant toute utilisation. Les générateurs refusent une régénération tant que ce gel existe ; une évolution nécessite une nouvelle version explicitement décidée, en conservant l’historique. Le chargement du futur corpus complet doit s’appuyer sur l’acceptation du lot et son manifeste, sans exclure les lignes non relues individuellement à partir de leur ancien statut source. L’étape 5 n’est pas commencée et ne doit pas démarrer sans un accord explicite distinct.
+1. Récupérer `main` puis lancer les tests : 78 tests, 77 réussis attendus (voir point 3).
+2. Relire et **confirmer ou modifier les trois décisions du moteur** prises par Grégoire (section 10) : postes alternatifs acceptés, joueur sans valeur marchande conservé avec un avertissement, pied lu dans EA FC.
+3. Décider à deux de la correction du test `test_extraction_intake.test_catalogue_ambiguity_and_test_complement`, qui échoue sur une copie Windows à cause des fins de ligne. Les données ne sont pas en cause (journal du 16 décembre).
+4. **Proposition à valider (pas encore décidée)** : Grégoire branche le modèle et fait l’interface Streamlit, Anaëlle commence le RAG tactique (choix des sources et rédaction des fiches, travail surtout humain). Le format des fiches et le découpage sont à fixer ensemble avant de commencer.
+
+### Ordre des étapes restantes (rendu le 4 janvier 2027)
+
+1. Résultats de l’étape 5 : ranger l’archive dans `models/`, consigner les scores avant/après réels et relancer avec d’autres réglages si besoin.
+2. Fonction `extract` (Qwen local avec l’adaptateur, PyTorch à installer dans le venv), puis démo en dialogue réel.
+3. Interface Streamlit sur `answer`, avec tableau des joueurs et radar.
+4. RAG tactique branché sur `tactical_advice`, évalué par `recall@3`.
+5. Archétypes GMM (version minimale possible), évaluation de pertinence et scénarios de dialogue.
+6. Préparation du rendu (`ROADMAP.md`) : rapport, slides, démo, dossier remis.
+
+### Contraintes toujours valables
+
+Préserver la version 1.0 du corpus et vérifier `dataset_manifest.json` avant usage (`read_frozen_corpus` le fait). Une évolution du corpus nécessite une nouvelle version explicitement décidée. Les poids de modèles restent hors Git, dans `models/` (ignoré). Le notebook pilote `01_pilote_qlora.ipynb` reste un essai technique ; sa révision en anglais est prévue avant le rendu. Les anciens chemins cités dans le journal sont des références historiques conservées dans Git.
 
 ## 15. Références et éléments utiles au rapport
 

@@ -2,7 +2,7 @@
 
 We are Anaëlle Pollart and Grégoire, two Master 2 Data & AI students at EFREI. We are building a football recruitment assistant for our Chatbots & Recommender Systems project.
 
-Our intended flow is coach request → structured criteria → player search and tactical explanation. We have completed the player database, the Pydantic contract, a first technical QLoRA trial and the frozen extraction dataset. The final fine-tuning, recommendation engine, tactical RAG and interface are not implemented yet. We work by relay, without permanent ownership of modules.
+Our intended flow is coach request → structured criteria → player search and tactical explanation. We have completed the player database, the Pydantic contract, a first technical QLoRA trial, the frozen extraction dataset, the recommendation engine and a first dialogue loop with template answers. The final fine-tuning is running; the connection of the local model, the tactical RAG and the interface are not implemented yet. We work by relay, without permanent ownership of modules.
 
 ## Setup and checks
 
@@ -26,6 +26,9 @@ ScoutBot/
   src/
     criteria_schema.py
     extraction_pilot.py
+    extraction_training.py       frozen corpus loading and extraction scores
+    recommender.py               filters, percentile ranking, similarity and comparison
+    dialogue.py                  one dialogue turn from coach message to answer
     data/
       join_players.py
       generate_extraction_train.py
@@ -42,8 +45,10 @@ ScoutBot/
       full/                      frozen datasets, manifest and summary reports
         review/                  decisions, corrections and their original snapshots
   notebooks/01_pilote_qlora.ipynb
+  notebooks/02_qlora_extraction.ipynb   final QLoRA training and test evaluation (Colab)
   results/pilot_20261215_173640/resultats.json
-  tests/                         schema, dialogue, corpus and correction tests
+  models/                        local adapters, ignored by Git
+  tests/                         schema, corpus, training, recommender and dialogue tests
 ```
 
 The venv, local course references and tool-managed runtime files stay outside our source-code submission. We keep the coordination files during development and prepare the final submission folder at the planned end-of-project review.
@@ -112,6 +117,6 @@ All responses remained identical. We validated the technical training/save/reloa
 
 ## Handoff
 
-Step 4 is complete. Grégoire has the frozen train/validation inputs, reserved test, schema, existing extraction helpers, generation sources, corrections and pilot evidence needed to prepare step 5. We still need to prepare the final training notebook and its evaluation procedure. The pilot remains a technical trial; its explanatory Markdown needs the planned simple-English review before final submission. We have not started final fine-tuning. We wait for explicit agreement before that step.
+Step 4 is complete. Step 5 is in progress: our final training notebook is ready and its Colab run has started; we will record the real scores when it ends. The recommendation engine and the dialogue loop are implemented and tested with handwritten criteria. The pilot remains a technical trial; its explanatory Markdown needs the planned simple-English review before final submission. The detailed status, the decisions to confirm and the next steps are kept in PROJECT_CONTEXT.md, section 14.
 
 We keep the official guidelines and course notebooks locally as references. The academic AI-generation protocol was confirmed by Anaëlle. We document assistance openly and keep provenance rather than claiming exclusive manual authorship.

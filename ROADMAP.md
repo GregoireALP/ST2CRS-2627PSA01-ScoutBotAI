@@ -10,7 +10,15 @@ We completed our first QLoRA run with 50 training pairs and three validation tar
 
 Our [project README](README.md) groups the dataset protocol, provenance, source layout and first pilot results. Step 4 is complete, accepted and frozen at version 1.0: 2,000 training targets, 240 validation targets and 300 test targets, including 40 human and 260 synthetic. The initial review was collective; Anaëlle Pollart personally confirmed the final version. The manifest, decisions, correction patches and three replay snapshots remain available.
 
-We have simplified the repository after completing this step. Obsolete review tables and redundant intermediate reports are removed. We keep one final quality report and the evidence needed to reproduce and verify the data. The next agreed handoff is preparation of step 5 from these frozen inputs; that step has not started and needs explicit agreement. Our final submission review remains planned below.
+We have simplified the repository after completing this step. Obsolete review tables and redundant intermediate reports are removed. We keep one final quality report and the evidence needed to reproduce and verify the data. Our final submission review remains planned below.
+
+## Step 5 and first end-to-end chatbot
+
+Status on 17 December 2026: in progress. Our final training notebook `notebooks/02_qlora_extraction.ipynb` loads the frozen corpus, compares the base and fine-tuned models on the 300 test targets and saves the adapter. The training run on Colab is running; we will record the real scores once it is finished.
+
+While the model trains, we built the parts that do not depend on it. `src/recommender.py` filters and ranks players with position percentiles, finds similar players with cosine similarity and compares two players. `src/dialogue.py` runs one dialogue turn: criteria extraction, validation, refinement, search and an answer written from a template with figures from our database. The extractor is a parameter, so we can plug in the fine-tuned model without changing the loop.
+
+Next steps, in order: plug the local model into the dialogue loop, build the Streamlit interface, build and evaluate the tactical RAG, add position archetypes (GMM), evaluate the recommendations and dialogue scenarios, then prepare the submission.
 
 ## Final code review and submission folder
 
