@@ -1,4 +1,4 @@
-﻿import unittest
+import unittest
 
 import numpy as np
 import pandas as pd
@@ -44,6 +44,17 @@ class TestArchetypes(unittest.TestCase):
     def test_reproducibility(self):
         repeated = build_archetypes(self.results)
         pd.testing.assert_frame_equal(repeated, self.archetypes, rtol=0, atol=1e-10)
+
+    def test_wide_profiles_match_observed_styles(self):
+        wide = self.archetypes[(self.archetypes["position_group"] == "Wide attackers") & self.archetypes["is_primary"]]
+        counts = wide.groupby("archetype").size().to_dict()
+        self.assertEqual(counts, {"Attack-oriented wide player": 93, "Defensive-support wide player": 44})
+        ratings = wide.merge(self.players, on="player_id").groupby("archetype")[["Interceptions", "Standing Tackle", "Finishing"]].mean()
+        attack = ratings.loc["Attack-oriented wide player"]
+        support = ratings.loc["Defensive-support wide player"]
+        self.assertGreater(support["Interceptions"], attack["Interceptions"])
+        self.assertGreater(support["Standing Tackle"], attack["Standing Tackle"])
+        self.assertGreater(attack["Finishing"], support["Finishing"])
 
     def test_lookup_from_recommender(self):
         request = CriteriaRequest.model_validate({"intent": "recommend", "filters": {"position": "CM"}})

@@ -77,7 +77,7 @@ Pydantic v2 rejects wrong types and unknown fields. During refinement, an omitte
 
 ## Player archetypes
 
-We fit Gaussian Mixture Models independently on six primary position families in `players.parquet`. We use position-specific EA FC ratings relative to OVR, standardized within each group. We compare one to five Gaussian components with tied, diagonal and full covariance structures using BIC, convergence and a minimum of ten assigned players per component. The eight retained profiles include two central midfield profiles and two wide attacker profiles. The other four position families each have a general profile. The [notebook](notebooks/03_player_archetypes.ipynb) explains our choices and observed results, and our [PCA figure](results/archetypes_pca.png) shows the assignments.
+We fit Gaussian Mixture Models independently on six primary position families in `players.parquet`. We standardize position-specific EA FC ratings relative to OVR within five groups. For wide attackers, we standardize three contrasts between crossing and finishing, defensive support and finishing, and pace and dribbling. This targeted optimization improved the stability of the two wide profiles during repeated subsampling. We compare one to five Gaussian components with tied, diagonal and full covariance structures using BIC, convergence and a minimum of ten assigned players per component. The eight retained profiles include two central midfield profiles and two wide attacker profiles. The other four position families each have a general profile. The wide group includes 93 attack-oriented players and 44 defensive-support players. The [notebook](notebooks/03_player_archetypes.ipynb) explains our choices and observed results, and our [PCA figure](results/archetypes_pca.png) shows the assignments.
 
 To regenerate the probability table and figure from the catalogue, run the following command at the repository root with the project venv.
 
@@ -85,7 +85,7 @@ To regenerate the probability table and figure from the catalogue, run the follo
 .\venv\Scripts\python.exe -B -X utf8 -m src.archetypes
 ```
 
-We store one row per player and possible component in `data/processed/archetypes.parquet`, with `player_id`, `position_group`, `cluster` (within the group), `archetype`, `probability` and `is_primary`. We can retrieve the distribution directly from a recommendation result using its `player_id`.
+We store one row per player and possible component in `data/processed/archetypes.parquet`, with `player_id`, `position_group`, `cluster` (within the group), `archetype`, `probability` and `is_primary`. We can retrieve the distribution directly from a recommendation result using its `player_id`. The published reference configuration remains reproducible with `fit_groups(players, use_wide_contrasts=False)`.
 
 ```python
 from src.archetypes import load_archetypes, get_archetypes

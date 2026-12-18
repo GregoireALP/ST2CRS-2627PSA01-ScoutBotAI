@@ -1,4 +1,4 @@
-﻿"""Discover player profiles within groups of primary EA FC positions."""
+"""Discover player profiles within groups of primary EA FC positions."""
 
 from pathlib import Path
 
@@ -32,8 +32,42 @@ OUTPUT_PATH = Path(__file__).resolve().parents[1] / "data/processed/archetypes.p
 SEED = 42
 
 
-def fit_groups(players):
-    """Fit and compare GMMs independently for each primary position family."""
+def wide_style_features(rows):
+    """Describe the balance between attacking, crossing and defensive support."""
+    return pd.DataFrame({
+        "Crossing vs finishing": rows["Crossing"] - rows["Finishing"],
+        "Defensive support vs finishing": rows[["Interceptions", "Standing Tackle"]].mean(axis=1, skipna=False) - rows["Finishing"],
+        "Pace vs dribbling": rows["PAC"] - rows["Dribbling"],
+    }, index=rows.index)
+
+
+def select_gmm(scaled):
+    """Select the lowest BIC among converged candidates with sufficient members."""
+    candidates = []
+    best_model = None
+    best_bic = np.inf
+    #compare covariance structures as well as the number of components
+    with threadpool_limits(limits=1):
+        for covariance in ("tied", "diag", "full"):
+            for k in range(1, 6):
+                model = GaussianMixture(n_components=k, covariance_type=covariance, n_init=10,
+                                        max_iter=500, reg_covar=1e-5, random_state=SEED)
+                model.fit(scaled)
+                counts = np.bincount(model.predict(scaled), minlength=k)
+                bic = model.bic(scaled)
+                eligible = model.converged_ and counts.min() >= 10
+                candidates.append({"covariance": covariance, "k": k, "bic": bic, "converged": model.converged_,
+                                   "min_size": counts.min(), "eligible": eligible})
+                if eligible and bic < best_bic:
+                    best_model = model
+                    best_bic = bic
+    if best_model is None:
+        raise ValueError("No converged GMM with sufficient members")
+    return best_model, pd.DataFrame(candidates)
+
+
+def fit_groups(players, use_wide_contrasts=True):
+    """Fit GMMs by primary position family, with the published reference available for comparison."""
     if players["player_id"].isna().any() or players["player_id"].duplicated().any():
         raise ValueError("Player IDs must be unique and present")
     positions = [position for group in GROUPS.values() for position in group]
@@ -45,36 +79,21 @@ def fit_groups(players):
         rows = players[players["Position"].isin(positions)].sort_values("player_id").reset_index(drop=True)
         features = FEATURES[group]
         #compare each rating with the player's overall rating to focus on relative strengths
-        relative = rows[features].subtract(rows["OVR"], axis=0)
-        if not np.isfinite(relative.to_numpy(dtype=float)).all():
+        values = rows[features].subtract(rows["OVR"], axis=0)
+        if group == "Wide attackers" and use_wide_contrasts:
+            #skill contrasts describe the two-way wide profile more reliably
+            values = wide_style_features(rows)
+            features = features + ["Interceptions", "Standing Tackle"]
+        if not np.isfinite(values.to_numpy(dtype=float)).all():
             raise ValueError(f"Missing or invalid ratings in {group}")
-        scaled = StandardScaler().fit_transform(relative)
+        scaled = StandardScaler().fit_transform(values)
 
-        candidates = []
-        best_model = None
-        best_bic = np.inf
-        #compare covariance structures as well as the number of components
-        with threadpool_limits(limits=1):
-            for covariance in ("tied", "diag", "full"):
-                for k in range(1, 6):
-                    model = GaussianMixture(n_components=k, covariance_type=covariance, n_init=10,
-                                            max_iter=500, reg_covar=1e-5, random_state=SEED)
-                    model.fit(scaled)
-                    counts = np.bincount(model.predict(scaled), minlength=k)
-                    bic = model.bic(scaled)
-                    eligible = model.converged_ and counts.min() >= 10
-                    candidates.append({"covariance": covariance, "k": k, "bic": bic, "converged": model.converged_,
-                                       "min_size": counts.min(), "eligible": eligible})
-                    if eligible and bic < best_bic:
-                        best_model = model
-                        best_bic = bic
-        if best_model is None:
-            raise ValueError(f"No converged GMM with sufficient members in {group}")
+        best_model, candidates = select_gmm(scaled)
         probabilities = best_model.predict_proba(scaled)
         labels = probabilities.argmax(axis=1)
         results[group] = {"players": rows, "features": features, "scaled": scaled,
                           "model": best_model, "probabilities": probabilities, "labels": labels,
-                          "candidates": pd.DataFrame(candidates)}
+                          "candidates": candidates, "model_features": list(values.columns)}
     return results
 
 
@@ -83,7 +102,7 @@ ARCHETYPE_NAMES = {
     "Centre-backs": (None, ["General centre-back"]),
     "Full-backs": (None, ["General full-back"]),
     "Central midfielders": ("Interceptions", ["Creative midfielder", "Defensive midfielder"]),
-    "Wide attackers": ("Crossing", ["Finishing-oriented winger", "Crossing-oriented winger"]),
+    "Wide attackers": ("Defensive support vs finishing", ["Attack-oriented wide player", "Defensive-support wide player"]),
     "Strikers": (None, ["General striker"]),
     "Goalkeepers": (None, ["General goalkeeper"]),
 }
@@ -92,12 +111,15 @@ ARCHETYPE_NAMES = {
 def component_names(group, result):
     """Associate components with names reviewed on the current catalogue."""
     attribute, names = ARCHETYPE_NAMES[group]
+    if group == "Wide attackers" and "Defensive support vs finishing" not in result["model_features"]:
+        attribute = "Crossing"
+        names = ["Finishing-oriented winger", "Crossing-oriented winger"]
     model = result["model"]
     if model.n_components != len(names):
         raise ValueError(f"Review archetype names for the new {group} model")
     order = np.arange(model.n_components)
     if attribute is not None:
-        column = result["features"].index(attribute)
+        column = result["model_features"].index(attribute)
         order = np.argsort(model.means_[:, column])
     return dict(zip(order, names))
 

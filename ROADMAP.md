@@ -20,7 +20,7 @@ While the model trains, we built the parts that do not depend on it. `src/recomm
 
 ## Step 7 - Player archetypes (GMM)
 
-We fitted GMMs on all 804 players in six primary position families. BIC, convergence and minimum component size support eight profiles, with two each for central midfielders and wide attackers and a general profile for each of the other four groups. We store the full probabilities by `player_id`, with a PCA visualization and an exploration notebook. The ranking and JSON contract are unchanged. Integration into tactical explanations and qualitative evaluation remain future work.
+We fitted GMMs on all 804 players in six primary position families. BIC, convergence and minimum component size support eight profiles, with two each for central midfielders and wide attackers and a general profile for each of the other four groups. We store the full probabilities by `player_id`, with a PCA visualization and an exploration notebook. The ranking and JSON contract are unchanged. Our targeted optimization retains five position families and improves the stability of the wide profiles using tactical rating contrasts. The full comparison is recorded in notebook 03. Integration into tactical explanations and qualitative evaluation remain future work.
 
 Our updated allocation on 18 December is Anaëlle for archetypes (step 7), RAG (step 8) and Streamlit (step 10), and Grégoire for final training, integration (step 9) and evaluation (step 11). The original V2 numbers its archetypes task as 9. We use the updated numbering for our current work. After completing the remaining modules, we prepare the submission.
 
