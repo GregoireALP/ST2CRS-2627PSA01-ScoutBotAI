@@ -3,3 +3,6 @@ pyarrow
 rapidfuzz
 unidecode
 pydantic>=2.12,<3
+scikit-learn==1.9.1
+matplotlib==3.11.2
+threadpoolctl==3.8.0

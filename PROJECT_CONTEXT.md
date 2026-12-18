@@ -33,6 +33,8 @@ Message du coach → critères JSON ou relance → validation Pydantic → filtr
 | `notebooks/02_qlora_extraction.ipynb`, `src/extraction_training.py`, `tests/test_extraction_training.py` | Étape 5 : notebook d’entraînement final (Colab), chargement du corpus gelé, prompts du test et métriques d’extraction |
 | `src/dialogue.py`, `tests/test_dialogue.py` | Boucle de dialogue : extraction, validation, affinage, moteur et réponse par gabarit |
 | `src/recommender.py`, `tests/test_recommender.py` | Moteur de recommandation : filtres stricts, score par percentiles, similarité cosinus et comparaison |
+| `src/archetypes.py`, `tests/test_archetypes.py`, `notebooks/03_player_archetypes.ipynb` | GMM par groupe de postes, sélection BIC, probabilités et PCA |
+| `data/processed/archetypes.parquet`, `results/archetypes_pca.png` | Profil et probabilités de chaque joueur, projection des six groupes |
 | `data/manual/manual_matches.csv` | Quatre correspondances validées, par nom et club EA FC puis identifiant Transfermarkt |
 | `data/raw/` | Quatre CSV sources versionnés |
 | `data/processed/players.parquet`, `data/processed/to_review.csv` | Export joint et liste de cas à examiner, versionnés |
@@ -57,7 +59,7 @@ Le Parquet final vérifié le 15 décembre comporte **804 lignes et 68 colonnes*
 
 ## 6. Modèles et entraînement prévus
 
-La V2 privilégie Qwen2.5-1.5B-Instruct pour le test QLoRA sur Colab T4, avec Llama 3.2 3B-Instruct en alternative. QLoRA prévoit une base quantifiée en 4 bits et l'entraînement d'adaptateurs de faible rang. Le corpus d'extraction part de 5 à 10 exemples écrits par membre et vise environ 2 000 exemples d'entraînement et 300 de test. Documenter la génération, valider le JSON, relire des échantillons, séparer les variantes d'un même exemple entre partitions et conserver un test indépendant. Le corpus tactique vise une trentaine de fiches sourcées et relues, indexées par embeddings multilingues et métadonnées. GMM par poste et PCA/UMAP sont prévus pour les archétypes. Le fine-tuning de la rédaction reste optionnel selon le calendrier.
+La V2 privilégie Qwen2.5-1.5B-Instruct pour le test QLoRA sur Colab T4, avec Llama 3.2 3B-Instruct en alternative. QLoRA prévoit une base quantifiée en 4 bits et l'entraînement d'adaptateurs de faible rang. Le corpus d'extraction part de 5 à 10 exemples écrits par membre et vise environ 2 000 exemples d'entraînement et 300 de test. Documenter la génération, valider le JSON, relire des échantillons, séparer les variantes d'un même exemple entre partitions et conserver un test indépendant. Le corpus tactique vise une trentaine de fiches sourcées et relues, indexées par embeddings multilingues et métadonnées. Les GMM par famille de postes et la visualisation PCA sont implémentés et testés depuis le 18 décembre (section 9). Le fine-tuning de la rédaction reste optionnel selon le calendrier.
 
 ### Préparation du corpus d’extraction
 
@@ -68,6 +70,10 @@ Pour l’essai QLoRA, la proposition est de dériver un couple `prompt` / `compl
 Le 15 décembre, Anaëlle a confirmé que la professeure autorise les variantes synthétiques du pilote avec provenance et relecture humaine. Les variantes partent des six familles d’entraînement et conservent chacune un parent. Un jeu de test indépendant sera réservé à l’évaluation, avec des formulations rédigées sans accès aux exemples de génération. Le guide précise les métadonnées, les contrôles de doublons et les vérifications humaines. Le format de déclaration attendu dans le rapport reste à consigner.
 
 Le [notebook pilote](notebooks/01_pilote_qlora.ipynb) utilise `src/extraction_pilot.py` pour lire les dialogues approuvés et préparer les couples. Il réserve la loss au JSON et au jeton de fin, vérifie les `-100` et compare les générations avant/après sur la petite validation. La base Qwen est chargée en NF4, avec des calculs FP16 pour la T4. Le pilote prévoit un rang LoRA de 8 sur `q_proj` et `v_proj`, une époque, un micro-lot de 1, une accumulation de 4 et un taux d’apprentissage de `1e-4`. Le notebook sauvegarde l’adaptateur et contrôle ses tenseurs après rechargement. Le pilote est maintenant validé techniquement sur Tesla T4. Les 112 tenseurs LoRA ont changé et sont identiques après rechargement. Les trois réponses restent inchangées avant/après, avec 1 JSON conforme sur 3 et aucune cible exacte. Le rapport réel est conservé dans `results/pilot_20261215_173640/`.
+
+### Archétypes de joueurs (étape 7)
+
+GMM indépendants par poste principal EA FC (`CB`, `LB/RB`, `CDM/CM/CAM`, `LM/RM/LW/RW`, `ST`, `GK`). Les variables pertinentes diffèrent par famille. Pour réduire l'effet du niveau général, nous calculons les notes moins `OVR` puis standardisons les écarts dans chaque famille avec `StandardScaler`. Nous sélectionnons le BIC minimal parmi des modèles convergés de 1 à 5 composantes, covariances `tied`, `diag` et `full`, avec au moins 10 joueurs affectés à chaque composante. Les 6 modèles retenus produisent 8 profils sur 804 joueurs. La PCA est réservée à la visualisation. Le notebook 03 conserve les diagnostics et les moyennes observées.
 
 ## 7. Contrats d'interface
 
@@ -184,9 +190,13 @@ Les fonctions de `src/recommender.py` reçoivent la requête canonique et les id
 - Enchaînement : validation Pydantic (en cas d’échec, demande de reformuler) ; `update_search` pour `recommend`, `similar` et `refine` ; `validate_catalogue` ; appel au moteur ; réponse par gabarit. `search` n’est mis à jour qu’après une validation réussie. Une `ClarificationNeeded` déclenche une question en français. Si un nom de joueur est ambigu, la question liste les clubs. Une modification incohérente (`ValueError`) laisse la recherche inchangée. Une comparaison incomplète est gardée dans `compare_draft` et complétée avec `add_comparison_player`. `tactical_advice` et `out_of_scope` ont pour l’instant une réponse fixe (RAG à venir).
 - Toutes les réponses sont rédigées par gabarit en français. Les chiffres viennent uniquement de la base, avec la mention que les valeurs marchandes sont des estimations Transfermarkt au 27 septembre 2024.
 
+### Interface des archétypes
+
+`load_archetypes()` charge `data/processed/archetypes.parquet` (1172 lignes, 6 colonnes). `get_archetypes(player_id, archetypes)` retourne les lignes du joueur triées par probabilité décroissante, ou lève `ValueError` pour un identifiant inconnu. Colonnes `player_id` (identifiant Transfermarkt), `position_group`, `cluster` (indice dans la famille après ordonnancement par moyenne relative d'interception ou de centre pour les familles à deux composantes), `archetype`, `probability` et `is_primary` (booléen). Une seule ligne primaire existe par joueur. Le fichier est joint au catalogue ou aux résultats du recommender via `player_id`. Le contrat Pydantic et le score actuel du moteur ne sont pas modifiés. Les probabilités sont des postérieurs du GMM, à utiliser en explication avec leurs limites.
+
 ## 8. Avancement et répartition
 
-Étape 4 terminée et publiée dans `bbee480`, dataset v1.0 inchangé et accepté. Nettoyage local après autorisation explicite d’Anaëlle : 73 → 53 fichiers du projet, 44 → 25 dans data/training/extraction, 21 fichiers supprimés et un README racine regroupant sept documents. Douze caches supprimés ; environnement, 17 références et runtime local ignoré conservés. Les cinq datasets et le registre de décisions gardent leurs empreintes. Les 53 tests passent. Les preuves utiles, sources de reproduction, trois instantanés de correctifs et résultats du pilote restent présents. Étape 5 en cours depuis le 16 décembre (Grégoire) : `notebooks/02_qlora_extraction.ipynb` est prêt et l’entraînement a été lancé sur Colab, résultats pas encore reçus. Le 17 décembre, le moteur de recommandation et la boucle de dialogue ont été ajoutés. Le tableau d’état complet et les actions de reprise se trouvent en section 14.
+Étape 4 terminée et publiée dans `bbee480`, dataset v1.0 inchangé et accepté. Nettoyage local après autorisation explicite d’Anaëlle : 73 → 53 fichiers du projet, 44 → 25 dans data/training/extraction, 21 fichiers supprimés et un README racine regroupant sept documents. Douze caches supprimés ; environnement, 17 références et runtime local ignoré conservés. Les cinq datasets et le registre de décisions gardent leurs empreintes. Les 53 tests passent. Les preuves utiles, sources de reproduction, trois instantanés de correctifs et résultats du pilote restent présents. Étape 5 en cours depuis le 16 décembre (Grégoire) : `notebooks/02_qlora_extraction.ipynb` est prêt et l’entraînement a été lancé sur Colab, résultats pas encore reçus. Le 17 décembre, le moteur de recommandation et la boucle de dialogue ont été ajoutés. Le quota Colab de Grégoire est atteint selon le relais d’Anaëlle du 18 décembre. Il prévoit de poursuivre l’entraînement sur son PC ; aucun résultat final n’est encore disponible. L’étape 7 (GMM) est implémentée et vérifiée le 18 décembre. Répartition prévue communiquée par Anaëlle : étapes 7, 8 (RAG) et 10 (Streamlit) pour Anaëlle ; finalisation de l’entraînement, étapes 9 (intégration) et 11 (évaluation) pour Grégoire. Le tableau d’état complet et les actions de reprise se trouvent en section 14.
 
 Au début de l’implémentation du 15 décembre 2026, `main`, `origin/main` et GitHub pointent sur `5e2e38f`, qui publie la finalisation par Anaëlle de la jointure réalisée par Grégoire dans `1a94eea`. La base finale et le contrat sont validés par Anaëlle. Le contrat et ses fonctions de validation locales se trouvent en section 7. Le dialogue complet, l’extraction, le moteur de recommandation, le RAG, les archétypes et l’interface restent à faire.
 
@@ -457,6 +467,27 @@ Anaëlle a validé l'initialisation le 14 décembre 2026. Le 15 décembre, elle 
 
 - La section 14, la section 8, `ROADMAP.md` et le README indiquaient encore « étape 5 non commencée ». La section 14 est réécrite : tableau d’état par brique, actions de reprise pour Anaëlle (tests, trois décisions à confirmer, test de fins de ligne, proposition de répartition à valider), ordre des étapes restantes et contraintes toujours valables. L’ancien contenu de la section 14 reste consultable dans Git et ses contraintes encore valables sont reprises. `ROADMAP.md` gagne une section « Step 5 and first end-to-end chatbot ». Le statut, l’arborescence et le relais du README sont actualisés. Aucun code modifié.
 
+### 18 décembre 2026 à 20 h 54 — Anaëlle — Archétypes des joueurs (étape 7)
+
+- Objectif : développer et vérifier la brique de profils GMM, avec assistance IA pour les expérimentations, le code et les explications. Reprise avec `main` propre mais en retard de cinq commits ; `git pull --ff-only origin main` a synchronisé la copie sur `84ebf20`. Dernière vérification distante avant mise à jour du journal : `84ebf20`. Les contributions de Grégoire sont conservées. La V2 locale numérote les archétypes en tâche 9 ; la numérotation actuelle communiquée par Anaëlle les place en étape 7. Le quota Colab est atteint et Grégoire prévoit la reprise locale.
+- Audit : catalogue de 804 × 68, 12 postes principaux (CB 143, ST 107, CM 100, GK 87, CDM 78, CAM 53, RB 50, LB 49, LM 42, RM 38, RW 31, LW 26). Les identifiants sont uniques et renseignés. Les notes retenues sont complètes dans toutes les familles. Les 717 joueurs de champ ont les notes GK manquantes par construction ; les 87 gardiens les ont toutes. Les autres valeurs manquantes déjà documentées ne sont pas utilisées. `players.parquet` et le corpus gelé restent intacts.
+- `src/archetypes.py` : `fit_groups` trie par ID, soustrait OVR de chaque note et standardise les écarts dans chaque famille. L'âge, la valeur marchande et OVR ne sont pas des dimensions autonomes du GMM. Un premier essai générique sur les six notes résumées et Heading Accuracy/Stamina, avec covariances liées uniquement puis trois structures, donnait principalement un modèle unique et des profils centraux. On a préféré des ensembles ciblés (4 ou 5 variables) pour réduire la redondance et faciliter une lecture footballistique : vitesse, passe longue, jeu aérien, tacle, force pour CB ; vitesse, centre, tacle, endurance, dribble pour latéraux ; vision, passe longue, interceptions, dribble, endurance pour milieux ; vitesse, centre, finition, dribble pour couloirs ; vitesse, finition, jeu aérien, force, passe courte pour ST ; cinq notes GK. Ce choix n'impose pas de sous-profils.
+- Comparaison de 90 candidats (6 groupes × 3 covariances × 5 valeurs de k). `GaussianMixture` avec `random_state=42`, `n_init=10`, `max_iter=500`, `reg_covar=1e-5`, un thread pour les ajustements. Les 90 candidats convergent. Le BIC minimise la complexité pénalisée parmi les candidats avec au moins 10 affectations principales par composante. La borne évite les composantes minuscules, notamment GK (BIC diagonal plus bas pour 4/5 composantes mais 7/8 joueurs dans la plus petite). Les 6 modèles retenus convergent. Pour k=1, les covariances tied et full décrivent le même modèle ; le très léger écart numérique de BIC explique le choix full chez les gardiens.
+
+| Groupe | Joueurs | k | Covariance | BIC | Archétypes (effectifs) |
+| --- | ---: | ---: | --- | ---: | --- |
+| Centre-backs | 143 | 1 | tied | 2073,3 | General centre-back (143) |
+| Full-backs | 99 | 1 | tied | 1412,0 | General full-back (99) |
+| Central midfielders | 231 | 2 | full | 2906,6 | Creative midfielder (73), Defensive midfielder (158) |
+| Wide attackers | 137 | 2 | tied | 1527,7 | Finishing-oriented winger (123), Crossing-oriented winger (14) |
+| Strikers | 107 | 1 | tied | 1493,8 | General striker (107) |
+| Goalkeepers | 87 | 1 | full | 1278,7 | General goalkeeper (87) |
+
+- Interprétation : les milieux créatifs ont Vision 82,6, Dribbling 82,5 et Interceptions 58,6 (ex. Ødegaard, Szoboszlai près du centre) ; les milieux défensifs ont Interceptions 78,8, Stamina 82,6 et Vision 78,9 (ex. Schlager, Sabitzer, Amrabat). Les notes OVR moyennes 81,0 et 80,8 sont proches. Les profils de couloir se distinguent par Crossing 76,4/83,8 et Finishing 77,8/69,1, OVR 80,9/80,6 ; le groupe centré sur les centres comprend notamment Kostić et Saelemaekers. Il est petit et sa stabilité qualitative reste à évaluer. Quatre familles ont un seul profil général car les données et le BIC ne justifient pas de subdivisions supplémentaires. Le choix des variables, le seuil OVR >= 78 et la taille du catalogue limitent la généralisation. Les notes sont des évaluations de scouting et les probabilités ne sont ni des notes de qualité ni une certitude de rôle réel.
+- `build_archetypes` exporte la distribution complète dans `data/processed/archetypes.parquet` (1172 × 6, 804 IDs, zéro valeur manquante, zéro doublon ID/composante, une composante primaire par joueur, erreur maximale de somme des probabilités 8,88e-16). `get_archetypes` permet le raccordement par ID, y compris depuis les recommandations. Exemple Casemiro, ID 16306, Defensive midfielder ~1, Creative midfielder ~3,27e-26. Les probabilités à 1 des modèles à une composante sont triviales. `component_names` utilise la moyenne de la note relative d'interception/centre pour ordonner les deux composantes et impose de revoir les noms si le nombre change. Le notebook `03_player_archetypes.ipynb` explique et affiche les diagnostics, moyennes et exemples. Ses six cellules de code ont réellement été exécutées dans le venv ; sorties textuelles conservées. `results/archetypes_pca.png` montre les projections PCA séparées (les deux axes expliquent 54,7 à 72,0 % de la variance selon le groupe), avec les centres et effectifs. Inspection visuelle terminée, axes et légendes lisibles.
+- Dépendances locales ajoutées au venv vérifié : scikit-learn 1.9.1, matplotlib 3.11.2, threadpoolctl 3.8.0 (épinglés dans `requirements.txt`), SciPy 1.17.1 et autres dépendances transitives. NumPy 2.4.6, pandas 3.1.2, pyarrow 26.0.1 et Python 3.11.9 déjà présents. pypdf 7.4.1 installé ponctuellement pour lire la V2 locale, sans dépendance d’exécution du projet. Reproduction : `venv\Scripts\python.exe -B -X utf8 -m src.archetypes` depuis la racine ; les sorties dérivées sont régénérées. `venv\Scripts\python.exe -B -X utf8 -m unittest discover -s tests` : 78/78 tests avant développement sur le poste d'Anaëlle, 82/82 après, dont quatre tests dédiés couvrant probabilités, affectations, BIC/convergence, reproductibilité sur catalogue mélangé (tolérance 1e-10), et récupération depuis le recommender. Le test de fins de ligne historiquement signalé par Grégoire passe sur cette copie ; aucune modification des fichiers gelés pour le corriger.
+- Sauvegarde locale de l'étape 7 prête à publier par Anaëlle. Le README et la feuille de route sont actualisés. Aucune modification du moteur, du contrat JSON ni du dialogue. La prochaine étape d’Anaëlle sera le RAG, après accord explicite ; l'intégration et l’évaluation de pertinence globale restent pour Grégoire. Les composants et leurs noms devront être réexaminés en cas de changement de catalogue ou de variables. Le binôme doit relire/interpréter ces choix et présenter honnêtement l'assistance IA au rendu.
+
 ## 10. Décisions et écarts documentaires
 
 - Le 17 décembre 2026, Grégoire décide pour le moteur : poste principal ou alternatif accepté, le principal passant devant à score égal ; joueur sans valeur marchande conservé avec un avertissement sous un filtre de budget ; pied fort lu dans `Preferred foot` d’EA FC, qui est toujours Left ou Right. Transfermarkt indique `both` pour 21 joueurs, et les deux sources se contredisent pour Rui Silva. Ces choix sont à confirmer avec Anaëlle.
@@ -533,25 +564,26 @@ Versions utilisées lors du rejeu du 15 décembre. pandas 3.1.2, pyarrow 26.0.1,
 
 ## 14. Suite et transmission au binôme
 
-### État au 17 décembre 2026 (relais de Grégoire)
+### État au 18 décembre 2026 (relais après GMM)
 
 | Brique | Statut | Où |
 | --- | --- | --- |
 | Base joueurs, contrat Pydantic, corpus d’extraction v1.0 gelé | Testé et validé | `data/processed/`, `src/criteria_schema.py`, `data/training/extraction/full/` |
-| Étape 5 : fine-tuning QLoRA définitif | **En cours** : notebook prêt, entraînement lancé par Grégoire sur Colab, résultats pas encore reçus | `notebooks/02_qlora_extraction.ipynb`, `src/extraction_training.py` |
+| Étape 5 : fine-tuning QLoRA définitif | **En cours** : quota Colab atteint, reprise prévue sur le PC de Grégoire, résultats pas encore reçus | `notebooks/02_qlora_extraction.ipynb`, `src/extraction_training.py` |
 | Moteur de recommandation (`recommend`, `similar`, `compare`) | Implémenté et testé, pertinence pas encore évaluée | `src/recommender.py` |
 | Boucle de dialogue (bout-en-bout avec réponses par gabarit) | Implémentée et testée avec un extracteur simulé, modèle pas encore branché | `src/dialogue.py` |
 | Branchement du LLM local (fonction `extract`) | À faire, attend l’adaptateur | — |
 | Interface Streamlit | À faire | — |
 | RAG tactique (~30 fiches sourcées, ChromaDB) | À faire | — |
-| Archétypes GMM, évaluation de pertinence, rapport, slides | À faire | — |
+| Étape 7 : archétypes GMM | Implémentée et testée localement (6 groupes, 8 profils, 804 joueurs) | `src/archetypes.py`, notebook 03 et probabilités Parquet |
+| Évaluation de pertinence, rapport, slides | À faire | — |
 
 ### À faire par Anaëlle à la reprise
 
-1. Récupérer `main` puis lancer les tests : 78 tests, 77 réussis attendus (voir point 3).
+1. Récupération de `main` effectuée et 82/82 tests réussis après l’étape 7 ; Anaëlle peut publier les fichiers locaux et passer le relais.
 2. Relire et **confirmer ou modifier les trois décisions du moteur** prises par Grégoire (section 10) : postes alternatifs acceptés, joueur sans valeur marchande conservé avec un avertissement, pied lu dans EA FC.
 3. Décider à deux de la correction du test `test_extraction_intake.test_catalogue_ambiguity_and_test_complement`, qui échoue sur une copie Windows à cause des fins de ligne. Les données ne sont pas en cause (journal du 16 décembre).
-4. **Proposition à valider (pas encore décidée)** : Grégoire branche le modèle et fait l’interface Streamlit, Anaëlle commence le RAG tactique (choix des sources et rédaction des fiches, travail surtout humain). Le format des fiches et le découpage sont à fixer ensemble avant de commencer.
+4. Répartition actualisée communiquée le 18 décembre : Anaëlle réalisera le RAG puis Streamlit, Grégoire finalisera le modèle et réalisera l’intégration et l’évaluation. Attendre l’accord d’Anaëlle avant de démarrer le RAG. Le format des fiches et le découpage restent à fixer.
 
 ### Ordre des étapes restantes (rendu le 4 janvier 2027)
 
@@ -559,7 +591,7 @@ Versions utilisées lors du rejeu du 15 décembre. pandas 3.1.2, pyarrow 26.0.1,
 2. Fonction `extract` (Qwen local avec l’adaptateur, PyTorch à installer dans le venv), puis démo en dialogue réel.
 3. Interface Streamlit sur `answer`, avec tableau des joueurs et radar.
 4. RAG tactique branché sur `tactical_advice`, évalué par `recall@3`.
-5. Archétypes GMM (version minimale possible), évaluation de pertinence et scénarios de dialogue.
+5. Évaluation de pertinence des recommandations, cohérence des archétypes et scénarios de dialogue. Le GMM est déjà disponible pour intégration.
 6. Préparation du rendu (`ROADMAP.md`) : rapport, slides, démo, dossier remis.
 
 ### Contraintes toujours valables
@@ -574,3 +606,5 @@ Préserver la version 1.0 du corpus et vérifier `dataset_manifest.json` avant u
 - TP5. Reprendre la préparation des tableaux pandas, les vecteurs d'attributs et le classement par cosinus. Les embeddings SBERT servent de point de départ pour chercher des passages tactiques. TP6. Transposer `NearestNeighbors` et le tri des voisins à des vecteurs de joueurs. Les matrices d'interactions du filtrage collaboratif sont un autre cas d'usage.
 - Les notebooks d'Anaëlle utilisent souvent des étapes intermédiaires explicites, des fonctions centrées sur une tâche, des affichages de vérification et des commentaires sur les résultats. Les classes PyTorch servent aux cas où l'API en a besoin. Garder ce niveau de détail dans ScoutBot avec les conventions de commentaires d'`AGENTS.md`.
 - Le rapport pourra montrer un scénario de relance et d'affinage, les effets de la pondération et les sources d'une explication. Garder les références techniques et la trace des exemples générés et validés. La V2 envisage des données événementielles mesurées comme piste de Future Work.
+
+- Archétypes : structure pédagogique inspirée des TP5/TP6 (préparation des vecteurs, modèles scikit-learn, inspection et visualisation des résultats). Références techniques pour le rapport : [sélection du GMM par BIC](https://scikit-learn.org/stable/auto_examples/mixture/plot_gmm_selection.html) et [PCA](https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.PCA.html).

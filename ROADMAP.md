@@ -14,11 +14,15 @@ We have simplified the repository after completing this step. Obsolete review ta
 
 ## Step 5 and first end-to-end chatbot
 
-Status on 17 December 2026: in progress. Our final training notebook `notebooks/02_qlora_extraction.ipynb` loads the frozen corpus, compares the base and fine-tuned models on the 300 test targets and saves the adapter. The training run on Colab is running; we will record the real scores once it is finished.
+Status on 18 December 2026 is in progress. Our final training notebook `notebooks/02_qlora_extraction.ipynb` loads the frozen corpus, compares the base and fine-tuned models on the 300 test targets and saves the adapter. The Colab quota was reached, and Grégoire plans to resume training on his local PC. We will record the real scores once the training is finished.
 
 While the model trains, we built the parts that do not depend on it. `src/recommender.py` filters and ranks players with position percentiles, finds similar players with cosine similarity and compares two players. `src/dialogue.py` runs one dialogue turn: criteria extraction, validation, refinement, search and an answer written from a template with figures from our database. The extractor is a parameter, so we can plug in the fine-tuned model without changing the loop.
 
-Next steps, in order: plug the local model into the dialogue loop, build the Streamlit interface, build and evaluate the tactical RAG, add position archetypes (GMM), evaluate the recommendations and dialogue scenarios, then prepare the submission.
+## Step 7 - Player archetypes (GMM)
+
+We fitted GMMs on all 804 players in six primary position families. BIC, convergence and minimum component size support eight profiles, with two each for central midfielders and wide attackers and a general profile for each of the other four groups. We store the full probabilities by `player_id`, with a PCA visualization and an exploration notebook. The ranking and JSON contract are unchanged. Integration into tactical explanations and qualitative evaluation remain future work.
+
+Our updated allocation on 18 December is Anaëlle for archetypes (step 7), RAG (step 8) and Streamlit (step 10), and Grégoire for final training, integration (step 9) and evaluation (step 11). The original V2 numbers its archetypes task as 9. We use the updated numbering for our current work. After completing the remaining modules, we prepare the submission.
 
 ## Final code review and submission folder
 

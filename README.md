@@ -2,11 +2,11 @@
 
 We are Anaëlle Pollart and Grégoire, two Master 2 Data & AI students at EFREI. We are building a football recruitment assistant for our Chatbots & Recommender Systems project.
 
-Our intended flow is coach request → structured criteria → player search and tactical explanation. We have completed the player database, the Pydantic contract, a first technical QLoRA trial, the frozen extraction dataset, the recommendation engine and a first dialogue loop with template answers. The final fine-tuning is running; the connection of the local model, the tactical RAG and the interface are not implemented yet. We work by relay, without permanent ownership of modules.
+Our intended flow is coach request → structured criteria → player search and tactical explanation. We have completed the player database, the Pydantic contract, a first technical QLoRA trial, the frozen extraction dataset, the recommendation engine, a first dialogue loop with template answers and our GMM player archetypes. The final fine-tuning is in progress; the connection of the local model, the tactical RAG and the interface are not implemented yet. We work by relay, without permanent ownership of modules.
 
 ## Setup and checks
 
-We use Python 3.11.9 and our existing project venv. Our local requirements cover data preparation and validation. GPU training dependencies belong to Colab, not the local environment.
+We use Python 3.11.9 and our existing project venv. Our local requirements cover data preparation, validation and player archetypes. GPU training dependencies belong to Colab, not the local environment.
 
 ```powershell
 .\venv\Scripts\python.exe -m pip install -r requirements.txt
@@ -29,6 +29,7 @@ ScoutBot/
     extraction_training.py       frozen corpus loading and extraction scores
     recommender.py               filters, percentile ranking, similarity and comparison
     dialogue.py                  one dialogue turn from coach message to answer
+    archetypes.py                GMM profiles by primary position group
     data/
       join_players.py
       generate_extraction_train.py
@@ -46,6 +47,9 @@ ScoutBot/
         review/                  decisions, corrections and their original snapshots
   notebooks/01_pilote_qlora.ipynb
   notebooks/02_qlora_extraction.ipynb   final QLoRA training and test evaluation (Colab)
+  notebooks/03_player_archetypes.ipynb  GMM exploration, selection, interpretation and PCA
+  data/processed/archetypes.parquet     profile probabilities by player ID
+  results/archetypes_pca.png            PCA of the six position groups
   results/pilot_20261215_173640/resultats.json
   models/                        local adapters, ignored by Git
   tests/                         schema, corpus, training, recommender and dialogue tests
@@ -69,7 +73,29 @@ Our five-field contract in src/criteria_schema.py is authoritative:
 | players | Spoken player references, later resolved to catalogue player_id values |
 | clarify | A missing or ambiguous supported field |
 
-Pydantic v2 rejects wrong types and unknown fields. During refinement, an omitted field is retained, a value replaces it and explicit null removes it. We check contradictions after merging. Unknown or ambiguous names need clarification; we never choose an identity arbitrarily. Tactical roles are context only, without an implemented ranking benefit. The recommender and persistent conversation system remain future work.
+Pydantic v2 rejects wrong types and unknown fields. During refinement, an omitted field is retained, a value replaces it and explicit null removes it. We check contradictions after merging. Unknown or ambiguous names need clarification; we never choose an identity arbitrarily. Tactical roles are context only, without an implemented ranking benefit. The recommender and dialogue loop are implemented. Integration of the GMM into tactical explanations is planned.
+
+## Player archetypes
+
+We fit Gaussian Mixture Models independently on six primary position families in `players.parquet`. We use position-specific EA FC ratings relative to OVR, standardized within each group. We compare one to five Gaussian components with tied, diagonal and full covariance structures using BIC, convergence and a minimum of ten assigned players per component. The eight retained profiles include two central midfield profiles and two wide attacker profiles. The other four position families each have a general profile. The [notebook](notebooks/03_player_archetypes.ipynb) explains our choices and observed results, and our [PCA figure](results/archetypes_pca.png) shows the assignments.
+
+To regenerate the probability table and figure from the catalogue, run the following command at the repository root with the project venv.
+
+```powershell
+.\venv\Scripts\python.exe -B -X utf8 -m src.archetypes
+```
+
+We store one row per player and possible component in `data/processed/archetypes.parquet`, with `player_id`, `position_group`, `cluster` (within the group), `archetype`, `probability` and `is_primary`. We can retrieve the distribution directly from a recommendation result using its `player_id`.
+
+```python
+from src.archetypes import load_archetypes, get_archetypes
+
+profiles = load_archetypes()
+player_id = recommended.iloc[0]["player_id"]
+player_profiles = get_archetypes(player_id, profiles)
+```
+
+The `recommended` table is the result of `recommend_players`. We interpret the probabilities as posterior membership within the fitted model. A probability of one in a single-component group reflects the model structure. The profiles are descriptive, based on scouting assessments, and do not establish tactical roles or player quality. Future integration can use the labels and probability distribution for explanations. If the catalogue or features change, we review the retained components and their names before regenerating the output.
 
 ## Frozen extraction dataset v1.0
 
