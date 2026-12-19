@@ -129,12 +129,16 @@ def load_index(model_name=MODEL_NAME, revision=MODEL_REVISION, enriched=True):
 
 def retrieve(query, top_k=3, min_similarity=MIN_SIMILARITY, *,
              model=None, collection=None, lexical_weight=LEXICAL_WEIGHT,
-             lexical_analyzer="word", rerank=True):
+             lexical_analyzer="word", rerank=True, candidate_k=None):
     """Return passages with source metadata and cosine similarity; [] means no match."""
     if not query.strip():
         return []
     if top_k < 1:
         raise ValueError("top_k must be positive.")
+    if candidate_k is None:
+        candidate_k = top_k
+    if candidate_k < top_k:
+        raise ValueError("candidate_k must be at least top_k.")
     if not -1 <= min_similarity <= 1:
         raise ValueError("min_similarity must be between -1 and 1.")
     if not 0 <= lexical_weight <= 1:
@@ -180,7 +184,7 @@ def retrieve(query, top_k=3, min_similarity=MIN_SIMILARITY, *,
         passages.append({"id": card_id, "passage": document, "similarity": similarity,
                          "distance": distance, "ranking_score": float(score), **item})
     passages.sort(key=lambda passage: passage["ranking_score"], reverse=True)
-    passages = passages[:top_k]
+    passages = passages[:candidate_k] if rerank else passages[:top_k]
     if rerank and passages:
         #jointly score the query and only the shortlisted passages
         pairs = [(query, passage["search_text"]) for passage in passages]
@@ -188,6 +192,7 @@ def retrieve(query, top_k=3, min_similarity=MIN_SIMILARITY, *,
         for passage, logit in zip(passages, logits):
             passage["rerank_score"] = float(logit)
         passages.sort(key=lambda passage: passage["rerank_score"], reverse=True)
+    passages = passages[:top_k]
     for passage in passages:
         del passage["search_text"]
     return [passage for passage in passages if passage["similarity"] >= min_similarity]

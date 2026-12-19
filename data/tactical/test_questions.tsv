@@ -1,0 +1,21 @@
+id	question	expected_ids	type	review_status	question_source	annotation_source
+H01	Mon central partenaire monte souvent au duel. Que doit savoir faire celui qui reste derrière ?	T03	answerable	proposed_ai	provided_by_anaelle_ai_assisted	provided_by_anaelle_ai_assisted
+H02	Comment exploiter l'espace extérieur quand deux de mes attaquants occupent l'axe ?	T05;T12	answerable	proposed_ai	provided_by_anaelle_ai_assisted	anaelle_ai_assisted_pre_evaluation_revision
+H03	Je veux créer un surnombre au milieu sans changer ma formation de départ. Est-ce possible avec un arrière latéral ?	T06	answerable	proposed_ai	provided_by_anaelle_ai_assisted	provided_by_anaelle_ai_assisted
+H04	Mon équipe joue avec cinq défenseurs sans ballon. Quels efforts doivent fournir les deux joueurs extérieurs lorsque nous attaquons ?	T07	answerable	proposed_ai	provided_by_anaelle_ai_assisted	provided_by_anaelle_ai_assisted
+H05	Quel profil peut organiser notre jeu depuis une position reculée plutôt que chercher à marquer ?	T09	answerable	proposed_ai	provided_by_anaelle_ai_assisted	provided_by_anaelle_ai_assisted
+H06	Mes milieux doivent accompagner les offensives tout en couvrant beaucoup de terrain. Quel rôle est adapté ?	T10	answerable	proposed_ai	provided_by_anaelle_ai_assisted	provided_by_anaelle_ai_assisted
+H07	Quel profil placer entre le milieu et l'attaque pour créer des occasions ?	T11	answerable	proposed_ai	provided_by_anaelle_ai_assisted	provided_by_anaelle_ai_assisted
+H08	J'aimerais étirer une défense très resserrée avec un joueur qui reste excentré et provoque balle au pied.	T12	answerable	proposed_ai	provided_by_anaelle_ai_assisted	provided_by_anaelle_ai_assisted
+H09	Comment désorganiser la charnière adverse sans maintenir constamment mon attaquant à la pointe ?	T14	answerable	proposed_ai	provided_by_anaelle_ai_assisted	provided_by_anaelle_ai_assisted
+H10	Mon équipe manque de temps pour remonter après un long dégagement. Comment mon buteur peut-il nous aider ?	T15	answerable	proposed_ai	provided_by_anaelle_ai_assisted	provided_by_anaelle_ai_assisted
+H11	Comment synchroniser les déplacements de mon numéro neuf avec les passes de mes milieux pour éviter les hors-jeu ?	T16	answerable	proposed_ai	provided_by_anaelle_ai_assisted	provided_by_anaelle_ai_assisted
+H12	Mes deux milieux axiaux risquent d'être débordés numériquement. Quelle est la faiblesse de mon 4-4-2 ?	T21	answerable	proposed_ai	provided_by_anaelle_ai_assisted	provided_by_anaelle_ai_assisted
+H13	Je veux récupérer le ballon le plus près possible du but adverse. Comment coordonner mon équipe ?	T22	answerable	proposed_ai	provided_by_anaelle_ai_assisted	provided_by_anaelle_ai_assisted
+H14	Comment défendre en restant compact autour du milieu de terrain, sans presser très haut ?	T23	answerable	proposed_ai	provided_by_anaelle_ai_assisted	provided_by_anaelle_ai_assisted
+H15	L'adversaire est désorganisé au moment où nous récupérons le ballon. Comment attaquer rapidement ?	T27	answerable	proposed_ai	provided_by_anaelle_ai_assisted	provided_by_anaelle_ai_assisted
+H16	Mes latéraux participent beaucoup aux attaques. Comment sécuriser les espaces laissés derrière eux avant même de perdre le ballon ?	T30	answerable	proposed_ai	provided_by_anaelle_ai_assisted	provided_by_anaelle_ai_assisted
+H17	Comment améliorer mon équipe ?		ambiguous	proposed_ai	provided_by_anaelle_ai_assisted	provided_by_anaelle_ai_assisted
+H18	Quel rôle dois-je donner à mon joueur ?		ambiguous	proposed_ai	provided_by_anaelle_ai_assisted	provided_by_anaelle_ai_assisted
+H19	Comment fonctionne la VAR ?		out_of_scope	proposed_ai	provided_by_anaelle_ai_assisted	provided_by_anaelle_ai_assisted
+H20	Qui a remporté la dernière Ligue des champions ?		out_of_scope	proposed_ai	provided_by_anaelle_ai_assisted	provided_by_anaelle_ai_assisted

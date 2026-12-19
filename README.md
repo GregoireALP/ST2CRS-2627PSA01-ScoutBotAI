@@ -58,6 +58,82 @@ We correctly reject weather, cooking, recent match results and club budget quest
 
 The full ranked IDs, scores, accepted IDs and comparison summaries are saved in `results/tactical_retrieval_v2.json`. The published reference `results/tactical_retrieval.json` and the initial model baselines `results/tactical_minilm.json` and `results/tactical_e5_dense.json` are preserved. The evaluation command reproduces the four optimized variants; the historical `--minilm` and `--dense` options print evaluations on the current corpus without overwriting the original results. With CPU threads limited to four, mean time per question after the first was approximately 0.09 s without the reranker and 0.46 s with it. Full reranking of all 30 cards was slower and reduced recall, so we apply it to the shortlist only. The local run used Sentence Transformers 5.7.0, ChromaDB 1.5.9, PyTorch 2.16.0, Transformers 5.27.1, Hugging Face Hub 2.8.0, NumPy 2.4.6 and scikit-learn 1.9.1. Full generation with the local Qwen model is scheduled for step 9.
 
+### Independent test of the frozen RAG V2
+
+We received 20 additional questions from Anaëlle, prepared separately with AI assistance after the V2 optimization. They are stored in `data/tactical/test_questions.tsv`, with 16 answerable, two ambiguous and two out-of-corpus questions. Before running retrieval we checked the annotations. Anaëlle chose to include both T05 and T12 as relevant for H02, because both an advancing full-back and a wide winger can provide width when the attackers occupy the centre. We froze the test annotations and recorded their SHA-256 before evaluation. All 20 annotations and 30 cards retain their provisional status. We did not change the RAG algorithm, model revisions, corpus, search vocabulary, threshold or development questions from commit `29fcc07`.
+
+| Metric | Development (38 questions) | Independent test (20 questions) |
+| --- | ---: | ---: |
+| Answerable questions | 30 | 16 |
+| Recall@3 (raw and filtered) | 78.3% | 62.5% |
+| Top-1 relevance (raw and filtered) | 56.7% | 62.5% |
+| Out-of-corpus rejected | 4/5 | 1/2 |
+| Ambiguous rejected | 0/3 | 0/2 |
+| Mean retrieval after first question (CPU, 4 threads) | 0.46 s | 0.46 s |
+
+We recovered the expected passage for ten of the sixteen answerable questions. In every successful case it was the first result. H02 has two expected passages and neither was retrieved. The macro Recall@3 is 62.5%; ten of seventeen expected passages were recovered in total. The threshold removed none of the relevant shortlisted passages. The first retrieval took 5.39 s, including the initial cross-encoder load; E5 and the index were loaded before timing. Mean retrieval time across all 20 questions was 0.70 s.
+
+| Question | Expected | Accepted passages | Error analysis |
+| --- | --- | --- | --- |
+| H01 | T03 | T15, T02, T06 | Retrieval miss. The task is centre-back cover behind a teammate who steps out. T02 describes build-up and the other cards address different roles. |
+| H02 | T05, T12 | T29, T19, T21 | Retrieval miss for both annotated roles. Switching play (T29) is a useful possible tactic, while the requested role can be supported by either T05 or T12. |
+| H04 | T07 | T19, T30, T14 | Retrieval miss. The 3-5-2 card gives partial formation context, but T07 explains the wing-back's attacking and defensive responsibilities. |
+| H08 | T12 | T02, T01, T15 | Retrieval miss. None of the returned cards describes an isolated, wide dribbling winger. |
+| H13 | T22 | T26, T15, T18 | Retrieval miss. The system confuses winning the ball high with other defensive and attacking actions. |
+| H15 | T27 | T29, T25, T26 | Retrieval miss. Switching play can support an attack, whereas counter-pressing and retreat concern the defensive transition. T27 covers the requested attacking transition. |
+| H17 | Ambiguous | T21, T14 | The request does not specify the tactical objective. These results cannot resolve the need for clarification. |
+| H18 | Ambiguous | T06, T09, T01 | The player's position and team context are missing. A clarification is needed. |
+| H19 | Out of corpus | T14, T01 | Coverage limitation and false acceptance: VAR rules are absent from our tactical cards. |
+| H20 | Out of corpus | None | Correct abstention: current competition results are outside our corpus. |
+
+The six answerable failures concern roles or principles already present in the corpus. The relevant cards were absent from the three shortlisted candidates, so the cross-encoder could not recover them. Our indicative target of approximately 80% Recall@3 was not reached on the new set. Top-1 relevance is slightly higher and latency remains comparable, but the sample is small and the annotations remain provisional. We freeze these test results. As a possible next experiment, we could rerank a moderately larger candidate pool before returning three results, using development questions and a distinct future test. Our previous development simulation of larger pools did not improve recall, so the correction requires evidence before adoption. The integrated dialogue must handle vague requests and questions about unavailable knowledge.
+
+We reproduce the frozen test with the existing venv and the downloaded model weights:
+
+```powershell
+$env:HF_HUB_OFFLINE = "1"
+$env:OMP_NUM_THREADS = "4"
+$env:MKL_NUM_THREADS = "4"
+.\venv\Scripts\python.exe -X utf8 -m src.evaluate_tactical_rag --test
+```
+
+The detailed results and annotation fingerprint are available in `results/tactical_test_v2.json`. The development and earlier result files remain separate. Any future optimization motivated by these observations requires new independent questions for an unbiased final evaluation.
+
+### Final shortlist comparison
+
+We tested whether a larger candidate pool could recover the missing relevant cards without changing our corpus, embeddings, lexical score, cross-encoder or cosine threshold. All comparisons use the same 38 development questions and return at most three passages. The 20 questions from our first independent V2 test are now exposed. We inspected their initial hybrid ranks for error diagnosis and did not use them to select a configuration. Their original test results are preserved.
+
+| Candidate pool | Final ranking | Recall@3 | Top-1 relevance | Out of corpus rejected | Ambiguous rejected | Mean warm CPU time |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| **3** | Cross-encoder (V2) | **78.3%** | **56.7%** | 4/5 | 0/3 | **0.32 s** |
+| 5 | Cross-encoder | 71.7% | 56.7% | 4/5 | 0/3 | 0.56 s |
+| 8 | Cross-encoder | 68.3% | 56.7% | 4/5 | 0/3 | 0.97 s |
+| 5 | Equal-weight hybrid and cross-encoder fusion | 75.0% | 53.3% | 4/5 | 0/3 | 0.62 s |
+
+Recall and Top-1 are identical before and after the threshold for each variant. We combined the two scores in the last trial by min-max scaling each within the five-candidate pool, then averaging them. This corresponds to a simple response to the observed reranking losses.
+
+| Configuration | Eliminated by hybrid shortlist | Eliminated by reranking | Eliminated by threshold | Expected IDs returned |
+| --- | ---: | ---: | ---: | ---: |
+| 3 candidates | 7 | 0 | 0 | 25 |
+| 5 candidates | 3 | 6 | 0 | 23 |
+| 8 candidates | 2 | 8 | 0 | 22 |
+| 5 candidates, score fusion | 3 | 5 | 0 | 24 |
+
+These are counts of the 32 expected IDs, with multiple relevant cards possible for one query. Recall@3 is calculated as the mean per-question recall. The expected cards missed by the V2 development shortlist occur at hybrid ranks 4 (Q07), 5 (Q05, Q11, Q22), 7 (the second relevant card for Q19), 25 (Q27), and 26 (Q23). No expected card occupies ranks 9 or 10, so we did not run a ten-candidate variant. A prior development simulation of larger pools also showed no improvement. On the exposed 20-question set, seven expected cards were lost at hybrid ranks 4, 5, 6, 10, 24 or 26; none of the relevant shortlisted cards was removed by the threshold.
+
+We retain the V2 three-candidate configuration. A wider pool brings additional relevant cards into the cross-encoder but also promotes competing passages. On development, none of the wider configurations recovers a new expected card in the final three compared with V2. They lower recall and increase latency. We consider the technical development of retrieval complete with these documented limitations. The historical independent Recall@3 remains 62.5%, below our indicative 80% target. Human review and dialogue-level clarification, scope handling and end-to-end evaluation are still required. If the retrieval configuration changes in the future, a new independent test is necessary.
+
+Reproduce the shortlist comparison after downloading the models:
+
+```powershell
+$env:HF_HUB_OFFLINE = "1"
+$env:OMP_NUM_THREADS = "4"
+$env:MKL_NUM_THREADS = "4"
+.\venv\Scripts\python.exe -X utf8 -m src.evaluate_tactical_rag --shortlist
+```
+
+`results/tactical_shortlist_comparison.json` contains per-question scores, ranks, error stages, comparison timings and diagnosis of the exposed historical test. The V1, V2 development and first independent V2 test results remain in their original files.
+
 ## Project files
 
 ```text
