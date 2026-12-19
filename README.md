@@ -2,7 +2,24 @@
 
 We are Anaëlle Pollart and Grégoire, two Master 2 Data & AI students at EFREI. We are building a football recruitment assistant for our Chatbots & Recommender Systems project.
 
-Our intended flow is coach request → structured criteria → player search and tactical explanation. We have completed the player database, the Pydantic contract, a first technical QLoRA trial, the frozen extraction dataset, the recommendation engine, a first dialogue loop with template answers and our GMM player archetypes. The final fine-tuning is in progress; we have implemented and evaluated the local tactical retrieval module, and the connection of the local generative model and interface remain planned. We work by relay, without permanent ownership of modules.
+Our intended flow is coach request → structured criteria → player search and tactical explanation. We have completed the player database, the Pydantic contract, a first technical QLoRA trial, the frozen extraction dataset, the recommendation engine, a first dialogue loop with template answers and our GMM player archetypes. The final extraction fine-tuning and its evaluation are complete; we have implemented and evaluated the local tactical retrieval module, and the connection of the local generative model and interface remain planned. We work by relay, without permanent ownership of modules.
+
+### Final extraction training results
+
+We completed the final QLoRA run on a Tesla T4 with FP16, 2,000 training targets, 240 validation targets and two epochs. The training took about 27 minutes, with average training loss 0.0308 and validation losses 0.0865 and 0.0844. We verified the saved adapter and the 300 frozen test targets against the original data.
+
+| Metric | Base Qwen | Fine-tuned Qwen |
+| --- | ---: | ---: |
+| Valid JSON | 14.7% | 73.3% |
+| Intent accuracy | 12.7% | 71.0% |
+| Exact match | 5.7% | 33.3% |
+| Item precision | 49.3% | 75.3% |
+| Item recall | 7.3% | 48.0% |
+| Item F1 | 12.7% | 58.6% |
+
+On the 40 human test targets, exact match increased from 0% to 42.5%, and item F1 from 1.9% to 45.3%. We still have limitations in recommendation (2/75 exact match) and clarification (1/15 expected clarification recovered). The dialogue should validate the generated criteria and ask the coach for clarification when necessary. We will assess the integrated system separately.
+
+Our complete results are in `results/scoutbot_extraction_20261219_171459/resultats.json`. The saved adapter and executed notebook are stored locally in the ignored `models/scoutbot_extraction_20261219_171459/` directory. The base model is Qwen2.5-1.5B-Instruct at revision `989aa7980e4cf806f80c7fef2b1adb7bc71aa306`. The archive contains 18,464,768 trainable LoRA parameters and the tokenizer.
 
 ## Setup and checks
 
