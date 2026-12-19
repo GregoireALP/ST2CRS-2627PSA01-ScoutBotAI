@@ -24,6 +24,20 @@ We fitted GMMs on all 804 players in six primary position families. BIC, converg
 
 Our updated allocation on 18 December is Anaëlle for archetypes (step 7), RAG (step 8) and Streamlit (step 10), and Grégoire for final training, integration (step 9) and evaluation (step 11). The original V2 numbers its archetypes task as 9. We use the updated numbering for our current work. After completing the remaining modules, we prepare the submission.
 
+## Step 8 - Tactical knowledge base
+
+We prepared 30 French tactical cards and 38 coach questions (30 answerable, three ambiguous, five outside the corpus). The cards and annotations are AI-assisted proposals awaiting human review. We implemented and tested local ChromaDB retrieval with multilingual E5 embeddings and a TF-IDF cosine reranking step. Our provisional Recall@3 is 58.3%, compared with 38.3% for MiniLM and 51.7% for E5 cosine alone. We reject four of five out-of-corpus questions, but ambiguous queries need clarification at integration. Our technical implementation is ready for integration once the corpus has been reviewed. The evaluation is documented in README.md; an independent human evaluation is planned in step 11.
+
+## Step 9 - Integration and everyday conversation
+
+We will connect the local Qwen extractor and the tactical retrieval function to the dialogue loop, using the original tactical question or the coach's recruitment context. We will cite retrieved sources and keep player figures from the catalogue.
+
+We will also handle greetings (bonjour, salut, bonsoir), thanks, farewells, requests about ScoutBot's capabilities, and natural follow-up messages that preserve the active search. We can use simple rules and regular expressions inspired by TP1. A greeting combined with a recruitment request must still reach the extraction and recommendation flow. Fine-tuning solely for these interactions is unnecessary.
+
+## Step 11 - Evaluation
+
+We will evaluate the integrated dialogue, including standalone greetings, thanks, farewells, capability questions, greetings combined with recruitment or tactical requests, and follow-up messages that preserve or refine the active search. We will also assess the relevance of recommendations, archetypes, and tactical citations.
+
 ## Final code review and submission folder
 
 Status is planned. We complete this step at the end of development, before submitting our code by 4 January 2027 at 23:59. We reserve time for this review alongside the code preparation scheduled on 3 January in V2.

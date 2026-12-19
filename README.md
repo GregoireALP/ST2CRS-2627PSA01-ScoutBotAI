@@ -2,11 +2,11 @@
 
 We are Anaëlle Pollart and Grégoire, two Master 2 Data & AI students at EFREI. We are building a football recruitment assistant for our Chatbots & Recommender Systems project.
 
-Our intended flow is coach request → structured criteria → player search and tactical explanation. We have completed the player database, the Pydantic contract, a first technical QLoRA trial, the frozen extraction dataset, the recommendation engine, a first dialogue loop with template answers and our GMM player archetypes. The final fine-tuning is in progress; the connection of the local model, the tactical RAG and the interface are not implemented yet. We work by relay, without permanent ownership of modules.
+Our intended flow is coach request → structured criteria → player search and tactical explanation. We have completed the player database, the Pydantic contract, a first technical QLoRA trial, the frozen extraction dataset, the recommendation engine, a first dialogue loop with template answers and our GMM player archetypes. The final fine-tuning is in progress; we have implemented and evaluated the local tactical retrieval module, and the connection of the local generative model and interface remain planned. We work by relay, without permanent ownership of modules.
 
 ## Setup and checks
 
-We use Python 3.11.9 and our existing project venv. Our local requirements cover data preparation, validation and player archetypes. GPU training dependencies belong to Colab, not the local environment.
+We use Python 3.11.9 and our existing project venv. Our local requirements cover data preparation, validation, player archetypes and tactical retrieval. GPU training dependencies belong to Colab, not the local environment.
 
 ```powershell
 .\venv\Scripts\python.exe -m pip install -r requirements.txt
@@ -15,6 +15,35 @@ We use Python 3.11.9 and our existing project venv. Our local requirements cover
 ```
 
 We install requirements only when needed. The checker verifies the frozen data, schema, catalogue references, dialogue updates, partitions and real review decisions. It updates one summary report. It does not recreate old review tables or write per-turn diagnostic reports.
+
+## Tactical retrieval
+
+We use a small French knowledge base for tactical advice and recruitment explanations. The 30 cards in `data/tactical/cards.tsv` cover roles, formations, defensive and attacking principles, and transitions. Each document includes a stable ID, category, position, role, system, source URL and review status. We consulted the linked Coaches' Voice and FIFA Training Centre materials on 19 December 2026 and wrote short French summaries with AI assistance. The scouting qualities in the cards are qualitative interpretations. The linked publications remain with their original publishers. The original source documents are not distributed. All cards and question annotations initially have the status `proposed_ai`; human-approved rows use `approved_human` after review.
+
+Our selected embedding model is [multilingual-E5-small](https://huggingface.co/intfloat/multilingual-e5-small), a 12-layer multilingual model with 384-dimensional vectors, a 512-token limit, and approximately 471 MB of safetensors weights (MIT licence). We use its recommended `query: ` and `passage: ` prefixes, including for French. It is trained for question-to-passage matching, runs on CPU and has the same approximate weight size as our first model, [multilingual MiniLM](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2). One short card is one passage, with its title included. We check the token limit before indexing. We normalize vectors and use [ChromaDB](https://cookbook.chromadb.dev/core/collections/) with cosine distance. Similarity is one minus distance.
+
+Our final ranking combines 75% of the min-max-scaled dense similarity and 25% of character TF-IDF cosine similarity (3 to 5 character n-grams, accent normalization, scaled by the highest lexical score for that query). This supports exact terms and formations alongside semantic matching. With only 30 cards, we retrieve all Chroma candidates before reranking. We apply a minimum dense similarity of 0.80 and return up to three passages. The scores express similarity and relative ranking.
+
+```powershell
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+.\venv\Scripts\python.exe -X utf8 -m src.tactical_rag "Comment utiliser un faux neuf ?"
+.\venv\Scripts\python.exe -X utf8 -m src.evaluate_tactical_rag
+.\venv\Scripts\python.exe -X utf8 -m unittest discover -s tests
+```
+
+The first run downloads the public embedding weights. The model revision is pinned in the code and the weights and generated ChromaDB index are stored under the ignored `models/` directory. After downloading, we can set `HF_HUB_OFFLINE=1` to run entirely offline. The corpus fingerprint determines which collection we reuse. Our retrieval function `retrieve(query, top_k=3)` returns a list of ranked passages with source metadata and cosine scores, or an empty list when no score meets the threshold. During integration, the dialogue can use the original tactical question or the recruitment context to retrieve passages and cite their links. Ambiguous questions may still require clarification.
+
+We prepared 38 coach queries in `data/tactical/questions.tsv`. The expected IDs were set before running the embedding model. We report the mean fraction of relevant cards recovered in the first three results (Recall@3), the fraction of correct first results, the effect of the similarity threshold, and the number of ambiguous and out-of-scope queries rejected. We compared three runs on the same questions and cards. Results are provisional and this is our development evaluation, because we selected the method and threshold using these queries.
+
+| Method | Recall@3 | Top-1 relevance | Out-of-scope rejected | Ambiguous rejected |
+| --- | ---: | ---: | ---: | ---: |
+| MiniLM cosine, threshold 0.35 | 38.3% | 30.0% | 3/5 | 1/3 |
+| E5 cosine, threshold 0.75 | 51.7% | 23.3% | 0/5 | 0/3 |
+| E5 + TF-IDF, threshold 0.80 | 58.3% | 33.3% | 4/5 | 0/3 |
+
+Our final threshold leaves Recall@3 at 58.3%. We recover all expected passages for 17 of 30 questions and one of two for Q19. We still miss relevant cards on several paraphrases of roles, especially the covering centre-back, attacking midfielder and false nine (Q03, Q11, Q14). We correctly reject weather, cooking, recent match results and club budget questions, while the Champions League tie-break question is still accepted. We cannot reliably identify ambiguous requests from similarity alone. The planned integration must use clarification when the coach's need is underspecified and must only make claims supported by the retrieved content. The annotations and cards require human review, followed by new independent questions before we can report a validated performance estimate.
+
+The full ranked IDs, scores and accepted IDs are saved in `results/tactical_retrieval.json`; `results/tactical_minilm.json` and `results/tactical_e5_dense.json` record the baselines. Reproduce the baseline commands with `--minilm` and `--dense` respectively. The local run used Sentence Transformers 5.7.0, ChromaDB 1.5.9, PyTorch 2.16.0, Transformers 5.27.1, Hugging Face Hub 2.8.0, NumPy 2.4.6 and scikit-learn 1.9.1. Full generation with the local Qwen model is scheduled for step 9.
 
 ## Project files
 
@@ -30,6 +59,8 @@ ScoutBot/
     recommender.py               filters, percentile ranking, similarity and comparison
     dialogue.py                  one dialogue turn from coach message to answer
     archetypes.py                GMM profiles by primary position group
+    tactical_rag.py              local tactical card indexing and retrieval
+    evaluate_tactical_rag.py     retrieval evaluation
     data/
       join_players.py
       generate_extraction_train.py
@@ -37,6 +68,7 @@ ScoutBot/
       extraction_review_corrections.py
       check_extraction_dataset.py
   data/
+    tactical/                    French tactical cards and annotated coach questions
     raw/                         original CSV sources
     manual/                      confirmed identity matches
     processed/                   player catalogue and unresolved join cases

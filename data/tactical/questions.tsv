@@ -1,0 +1,39 @@
+id	question	expected_ids	type	review_status
+Q01	Mon gardien panique quand les centraux lui rendent le ballon. Quelles capacités travailler ?	T01	answerable	proposed_ai
+Q02	Je veux lancer mes offensives depuis la charnière sans multiplier les dégagements. Quel défenseur privilégier ?	T02	answerable	proposed_ai
+Q03	Mes centraux jouent à quarante mètres du but et les adversaires nous prennent dans le dos. Quel profil me faut-il ?	T03	answerable	proposed_ai
+Q04	Leurs joueurs de côté arrivent trop facilement à envoyer des ballons dans notre surface. Qu'attendre de mes arrières de couloir ?	T04	answerable	proposed_ai
+Q05	Mon ailier gauche se recentre souvent, comment occuper l'espace qu'il laisse sur le bord du terrain ?	T05	answerable	proposed_ai
+Q06	J'aimerais que mon arrière droit accompagne les milieux au coeur du jeu quand nous avons le ballon. Quel est ce rôle ?	T06	answerable	proposed_ai
+Q07	Dans une défense à trois, qui doit occuper à lui seul toute la bande droite ?	T07	answerable	proposed_ai
+Q08	Quel type de milieu peut faire écran juste devant ma charnière ?	T08	answerable	proposed_ai
+Q09	J'ai besoin d'un joueur qui dicte le tempo assez loin des attaquants et distribue vers les deux flancs. Quel rôle ?	T09	answerable	proposed_ai
+Q10	Je voudrais un milieu capable de surgir dans les seize mètres adverses puis de revenir protéger les siens.	T10	answerable	proposed_ai
+Q11	Qui peut alimenter mon buteur en ballons dans les intervalles juste derrière lui ?	T11	answerable	proposed_ai
+Q12	Quel profil pour éliminer le défenseur adverse le long de la touche puis servir mes attaquants ?	T12	answerable	proposed_ai
+Q13	J'ai un gaucher qui part de la droite et veut finir ses actions en frappant. Comment l'utiliser ?	T13	answerable	proposed_ai
+Q14	Mon avant-centre quitte constamment la pointe pour attirer un stoppeur et permettre aux autres de plonger. Comment appelle-t-on ça ?	T14	answerable	proposed_ai
+Q15	Comment conserver les ballons aériens envoyés vers mon neuf quand toute mon équipe est encore dans son camp ?	T15	answerable	proposed_ai
+Q16	Je veux un buteur qui parte à la limite du hors-jeu et gagne la course contre les stoppeurs.	T16	answerable	proposed_ai
+Q17	Quelles sont les exigences d'un 4-3-3 avec une seule sentinelle ?	T17;T08	answerable	proposed_ai
+Q18	Je dispose de deux récupérateurs et d'un créateur derrière une pointe isolée. Quelle formation exploite ces joueurs ?	T18	answerable	proposed_ai
+Q19	Comment organiser trois défenseurs, deux pointes et des joueurs de couloir sur toute la hauteur du terrain ?	T19;T07	answerable	proposed_ai
+Q20	Quelles permutations peut-on envisager avec trois défenseurs et un trio offensif en 3-4-3 ?	T20	answerable	proposed_ai
+Q21	Quels problèmes peut poser un 4-4-2 à plat contre une équipe avec trois joueurs axiaux au milieu ?	T21	answerable	proposed_ai
+Q22	Je veux empêcher le gardien adverse de trouver une sortie courte dès la première passe. Comment se placer collectivement ?	T22	answerable	proposed_ai
+Q23	On ne veut pas courir après le ballon jusque devant leur surface mais on ne veut pas subir devant notre but. Quelle organisation choisir ?	T23	answerable	proposed_ai
+Q24	Nous menons d'un but et souhaitons fermer toute la zone devant notre surface. Quelles consignes donner ?	T24	answerable	proposed_ai
+Q25	À peine un de nos joueurs perd le cuir, comment empêcher le porteur adverse de repartir ?	T25	answerable	proposed_ai
+Q26	Quand nous sommes trop dispersés pour récupérer immédiatement, quelle réaction demander à l'ensemble de l'équipe ?	T26	answerable	proposed_ai
+Q27	On récupère au milieu et il reste de grands espaces derrière leurs latéraux montés. Comment en profiter avant leur retour ?	T27	answerable	proposed_ai
+Q28	Nous récupérons mais deux adversaires nous encerclent tout de suite. Comment réussir la première sortie de balle ?	T28	answerable	proposed_ai
+Q29	Tout le bloc adverse coulisse à gauche. Comment tirer parti du joueur isolé à droite ?	T29	answerable	proposed_ai
+Q30	Comment éviter de nous faire surprendre quand cinq joueurs sont engagés dans l'attaque ?	T30	answerable	proposed_ai
+Q31	Quel est le meilleur système ?		ambiguous	proposed_ai
+Q32	Comment faire mieux au milieu ?		ambiguous	proposed_ai
+Q33	Quel joueur faut-il choisir ?		ambiguous	proposed_ai
+Q34	Quelle météo est prévue demain à Lyon ?		out_of_scope	proposed_ai
+Q35	Comment préparer une tarte aux pommes ?		out_of_scope	proposed_ai
+Q36	Quel est le résultat du dernier match du PSG ?		out_of_scope	proposed_ai
+Q37	Quel budget de transfert possède Rennes cette saison ?		out_of_scope	proposed_ai
+Q38	Quelles sont les règles de départage en Ligue des champions ?		out_of_scope	proposed_ai
