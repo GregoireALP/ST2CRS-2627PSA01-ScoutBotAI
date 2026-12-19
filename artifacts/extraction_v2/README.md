@@ -1,0 +1,9 @@
+# ScoutBot final extraction adapter
+
+We publish our continued V2 LoRA adapter from `scoutbot_optimization_20261219_184855_candidate_backup.zip` and its evaluated `v2_few_shot` inference configuration. The frozen base is [Qwen2.5-1.5B-Instruct at revision 989aa79](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct/tree/989aa7980e4cf806f80c7fef2b1adb7bc71aa306), by Qwen / Alibaba Cloud. We adapted it with QLoRA on our AI-assisted and human-reviewed French football extraction data. The upstream Apache 2.0 license is included in `LICENSE`.
+
+`adapter_model.safetensors` contains 18,464,768 LoRA parameters (392 tensors, 73,911,112 bytes). Its SHA-256 is `889e4d2362c067c3c489f65329a16120241bba4a6a7b21a06f9869c960bb7769`. `adapter_config.json` describes the LoRA architecture and pinned base revision. `inference_config.json` contains the exact system prompt, two training demonstrations and the original inference configuration; our final hybrid callback performs one generation and does not invoke its legacy retry flag.
+
+We keep the evaluated fast tokenizer and chat template to reproduce the generation inputs. We verified identical vocabulary, special tokens, chat template and token IDs on all 150 hybrid evaluation prompts against the original full tokenizer. The slow-tokenizer vocabulary and merges are redundant with the fast tokenizer and stay in the historical local backup. The full pretrained Qwen weights are downloaded separately from the pinned upstream revision on first use.
+
+Use `src/extraction_model.py` and the integration instructions in the root README. See `results/extraction_hybrid.json` for the held-out results and `results/extraction_v2.json` for the original extraction reports. The adapter is intended for student football recruitment scenarios; the hybrid system still needs dialogue-level testing and human judgement of player relevance.
