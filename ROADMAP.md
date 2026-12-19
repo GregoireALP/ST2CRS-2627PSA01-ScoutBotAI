@@ -26,11 +26,13 @@ Our updated allocation on 18 December is Anaëlle for archetypes (step 7), RAG (
 
 ## Step 8 - Tactical knowledge base
 
-We prepared 30 French tactical cards and 38 coach questions (30 answerable, three ambiguous, five outside the corpus). The cards and annotations are AI-assisted proposals awaiting human review. We implemented and tested local ChromaDB retrieval with multilingual E5 embeddings and a TF-IDF cosine reranking step. Our provisional Recall@3 is 58.3%, compared with 38.3% for MiniLM and 51.7% for E5 cosine alone. We reject four of five out-of-corpus questions, but ambiguous queries need clarification at integration. Our technical implementation is ready for integration once the corpus has been reviewed. The evaluation is documented in README.md; an independent human evaluation is planned in step 11.
+We prepared 30 French tactical cards and 38 coach questions (30 answerable, three ambiguous, five outside the corpus). The cards, search vocabulary and annotations are AI-assisted proposals awaiting human review. After publishing the first RAG in `9015f6c`, we optimized the retrieval using metadata and football synonyms, word TF-IDF and a multilingual cross-encoder on the three hybrid candidates. Our provisional Recall@3 improved from 58.3% to 78.3%, and top-1 relevance from 33.3% to 56.7%. Four of five out-of-corpus questions are rejected, but ambiguous questions still need clarification at integration. The 38 questions are our development set. The independent human evaluation remains planned for step 11.
 
 ## Step 9 - Integration and everyday conversation
 
 We will connect the local Qwen extractor and the tactical retrieval function to the dialogue loop, using the original tactical question or the coach's recruitment context. We will cite retrieved sources and keep player figures from the catalogue.
+
+For generic tactical requests, we will use the active context and ask for the position, formation, phase of play or intended style if necessary. We will distinguish questions about current results or competition rules from the tactical knowledge covered by our cards. A low retrieval score or unsupported passage should lead to clarification or a coverage statement. Similarity and cross-encoder scores are uncalibrated ranking signals.
 
 We will also handle greetings (bonjour, salut, bonsoir), thanks, farewells, requests about ScoutBot's capabilities, and natural follow-up messages that preserve the active search. We can use simple rules and regular expressions inspired by TP1. A greeting combined with a recruitment request must still reach the extraction and recommendation flow. Fine-tuning solely for these interactions is unnecessary.
 

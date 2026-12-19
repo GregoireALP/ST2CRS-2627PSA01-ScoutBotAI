@@ -1,0 +1,31 @@
+id	terms
+T01	portier; gardien de but; jeu au pied; relance courte; soutien au porteur; sortie de balle
+T02	central moderne; stoppeur relanceur; charnière; première relance; construction basse; défenseur constructeur; sortie propre
+T03	stoppeur de couverture; charnière; défense haute; ligne avancée; ballons dans le dos; défendre la profondeur; vitesse de retour
+T04	arrière latéral; arrière de couloir; défense des ailes; fermer le couloir; empêcher les centres; duel défensif
+T05	arrière offensif; latéral qui monte; chevauchement; overlap; dédoublement extérieur; apport de largeur; montée du latéral
+T06	arrière intérieur; latéral rentrant; inverted full-back; milieu supplémentaire; supériorité au milieu; latéral dans l'axe
+T07	wing-back; arrière ailier; défense à trois; couloir complet; largeur offensive; défense à cinq
+T08	milieu défensif; récupérateur; pivot unique; écran défensif; protection devant la défense; filtre axial
+T09	meneur reculé; maître à jouer; deep-lying playmaker; rythme et tempo; distribution; orientation du jeu; jeu long
+T10	milieu tout terrain; relayeur; box to box; projections offensives; courses de soutien; retour défensif; milieu polyvalent
+T11	équivalent numéro dix; milieu offensif; créateur; meneur axial; dernière passe; passe décisive; jouer dans les intervalles
+T12	ailier excentré; joueur de couloir; débordement; duel offensif; élimination; centre en retrait; coller à la touche
+T13	ailier inversé; inside forward; faux pied; rentrer dans l'axe; frappe enroulée; ailier buteur
+T14	false nine; faux 9; décrochage de la pointe; sortir de la ligne d'attaque; attirer les centraux; libérer la profondeur
+T15	target man; attaquant d'appui; point de fixation; jeu dos au but; remise; duel aérien; conservation
+T16	buteur; numéro neuf; appel en profondeur; rupture; course derrière la défense; limite du hors-jeu; attaquant rapide
+T17	4 3 3; quatre défenseurs; trois milieux; trois attaquants; pivot seul; deux relayeurs
+T18	4 2 3 1; quatre défenseurs; double pivot; deux milieux défensifs; meneur axial; pointe unique
+T19	3 5 2; trois défenseurs centraux; deux pistons; deux avants centres; cinq milieux; défense à cinq
+T20	3 4 3; trois défenseurs centraux; deux pistons; trois attaquants; permutations; double pivot
+T21	4 4 2; deux milieux axiaux; deux pointes; deux lignes de quatre; bloc à plat; infériorité numérique au milieu
+T22	pressing offensif; récupération haute; presser la relance; presser le gardien; fermer les passes; bloc haut
+T23	bloc intermédiaire; défense au milieu du terrain; hauteur médiane; compacité; gestion des intervalles
+T24	défense basse; bloc compact; protéger sa surface; défendre un avantage; protéger son but; fermer l'axe
+T25	gegenpressing; pressing à la perte; récupération immédiate; réaction à la perte; fermer les solutions
+T26	reconstruction du bloc; retour derrière le ballon; transition défensive; replacement; courses de repli
+T27	transition offensive; attaque rapide; jeu de contre; exploiter le déséquilibre; projection vers l'avant
+T28	sortie de pressing; résistance à la pression; sortir du contre-pressing; jeu sous pression; conserver à la récupération
+T29	changement d'aile; changement de côté; passe diagonale; côté faible; largeur; déplacer le bloc
+T30	rest defence; couverture préventive; défense résiduelle; sécurité à la perte; organisation derrière le ballon; prévenir les contres

@@ -22,7 +22,9 @@ We use a small French knowledge base for tactical advice and recruitment explana
 
 Our selected embedding model is [multilingual-E5-small](https://huggingface.co/intfloat/multilingual-e5-small), a 12-layer multilingual model with 384-dimensional vectors, a 512-token limit, and approximately 471 MB of safetensors weights (MIT licence). We use its recommended `query: ` and `passage: ` prefixes, including for French. It is trained for question-to-passage matching, runs on CPU and has the same approximate weight size as our first model, [multilingual MiniLM](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2). One short card is one passage, with its title included. We check the token limit before indexing. We normalize vectors and use [ChromaDB](https://cookbook.chromadb.dev/core/collections/) with cosine distance. Similarity is one minus distance.
 
-Our final ranking combines 75% of the min-max-scaled dense similarity and 25% of character TF-IDF cosine similarity (3 to 5 character n-grams, accent normalization, scaled by the highest lexical score for that query). This supports exact terms and formations alongside semantic matching. With only 30 cards, we retrieve all Chroma candidates before reranking. We apply a minimum dense similarity of 0.80 and return up to three passages. The scores express similarity and relative ranking.
+Our optimized index combines the title, category, role, position labels, formation and a separate vocabulary of football synonyms in `data/tactical/search_terms.tsv` with the original card text. We propose these search terms with AI assistance, and keep the original sourced passage for the answer. We revised T16 using the FIFA Training Centre analysis of [the role of the number nine](https://www.fifatrainingcentre.com/en/fwc2022/technical-and-tactical-analysis/the-role-of-the-number-9--more-goals-yet-fewer-attempts.php), especially the timing and direction of runs behind the defensive line.
+
+We combine 65% min-max-scaled dense similarity and 35% word TF-IDF cosine similarity (word unigrams and bigrams, accent normalization, scaled by the highest lexical score for that query). We retrieve all 30 candidates from ChromaDB, select the three highest combined scores, then reorder these candidates using [a multilingual MiniLM cross-encoder](https://huggingface.co/cross-encoder/mmarco-mMiniLMv2-L12-H384-v1). It jointly reads the question and enriched passage and produces an uncalibrated ranking logit. It has approximately 471 MB of additional weights, supports French and runs on CPU with our existing Sentence Transformers dependency. Its revision is pinned in the code. We return only shortlisted passages with dense cosine similarity of at least 0.80. We keep the original dense similarity, hybrid ranking score and cross-encoder logit as separate values.
 
 ```powershell
 .\venv\Scripts\python.exe -m pip install -r requirements.txt
@@ -31,7 +33,7 @@ Our final ranking combines 75% of the min-max-scaled dense similarity and 25% of
 .\venv\Scripts\python.exe -X utf8 -m unittest discover -s tests
 ```
 
-The first run downloads the public embedding weights. The model revision is pinned in the code and the weights and generated ChromaDB index are stored under the ignored `models/` directory. After downloading, we can set `HF_HUB_OFFLINE=1` to run entirely offline. The corpus fingerprint determines which collection we reuse. Our retrieval function `retrieve(query, top_k=3)` returns a list of ranked passages with source metadata and cosine scores, or an empty list when no score meets the threshold. During integration, the dialogue can use the original tactical question or the recruitment context to retrieve passages and cite their links. Ambiguous questions may still require clarification.
+The first run downloads the two public models. The revisions are pinned in the code and the weights and generated ChromaDB index are stored under the ignored `models/` directory. After downloading, we can set `HF_HUB_OFFLINE=1` to run entirely offline. The corpus and searchable vocabulary fingerprint determines which collection we reuse. Our retrieval function `retrieve(query, top_k=3)` returns ranked passages with source metadata and the three scores, or an empty list when no shortlisted candidate meets the threshold. During integration, the dialogue can use the original tactical question or the recruitment context to retrieve passages and cite their links. Ambiguous questions may still require clarification.
 
 We prepared 38 coach queries in `data/tactical/questions.tsv`. The expected IDs were set before running the embedding model. We report the mean fraction of relevant cards recovered in the first three results (Recall@3), the fraction of correct first results, the effect of the similarity threshold, and the number of ambiguous and out-of-scope queries rejected. We compared three runs on the same questions and cards. Results are provisional and this is our development evaluation, because we selected the method and threshold using these queries.
 
@@ -41,9 +43,20 @@ We prepared 38 coach queries in `data/tactical/questions.tsv`. The expected IDs 
 | E5 cosine, threshold 0.75 | 51.7% | 23.3% | 0/5 | 0/3 |
 | E5 + TF-IDF, threshold 0.80 | 58.3% | 33.3% | 4/5 | 0/3 |
 
-Our final threshold leaves Recall@3 at 58.3%. We recover all expected passages for 17 of 30 questions and one of two for Q19. We still miss relevant cards on several paraphrases of roles, especially the covering centre-back, attacking midfielder and false nine (Q03, Q11, Q14). We correctly reject weather, cooking, recent match results and club budget questions, while the Champions League tie-break question is still accepted. We cannot reliably identify ambiguous requests from similarity alone. The planned integration must use clarification when the coach's need is underspecified and must only make claims supported by the retrieved content. The annotations and cards require human review, followed by new independent questions before we can report a validated performance estimate.
+The initial version at commit `9015f6c` is our fixed reference. We optimized on the same development questions, preserving their IDs and annotations. The additional results are:
 
-The full ranked IDs, scores and accepted IDs are saved in `results/tactical_retrieval.json`; `results/tactical_minilm.json` and `results/tactical_e5_dense.json` record the baselines. Reproduce the baseline commands with `--minilm` and `--dense` respectively. The local run used Sentence Transformers 5.7.0, ChromaDB 1.5.9, PyTorch 2.16.0, Transformers 5.27.1, Hugging Face Hub 2.8.0, NumPy 2.4.6 and scikit-learn 1.9.1. Full generation with the local Qwen model is scheduled for step 9.
+| Method | Recall@3 | Top-1 relevance | Out-of-scope rejected | Ambiguous rejected |
+| --- | ---: | ---: | ---: | ---: |
+| Enriched E5 cosine | 68.3% | 43.3% | 4/5 | 0/3 |
+| Enriched E5 + character TF-IDF (25%) | 71.7% | 46.7% | 4/5 | 0/3 |
+| Enriched E5 + word TF-IDF (35%) | 78.3% | 46.7% | 4/5 | 0/3 |
+| Enriched E5 + word TF-IDF + cross-encoder top 3 | **78.3%** | **56.7%** | **4/5** | **0/3** |
+
+Our final threshold leaves Recall@3 at 78.3%. We recover all expected passages for 23 of 30 queries and one of two for Q19. The optimized approach retrieves the covering centre-back, the regista and the false nine (Q03, Q09, Q14), which were missed by the first version. Q05 and Q07 lose previously retrieved targets, and Q11, Q22, Q23 and Q27 remain misses. For Q19, the 3-5-2 card is retrieved but the wing-back card is absent. We retain the annotations while the binôme reviews them.
+
+We correctly reject weather, cooking, recent match results and club budget questions, while the Champions League tie-break question is still accepted. None of the three ambiguous questions is rejected. We observed that raising the similarity threshold to 0.82 rejects one ambiguous question, but lowers Recall@3 to 75% and rejects one answerable question. A cross-encoder score threshold also rejects too many answerable questions. These scores are uncalibrated. At step 9, we will consider the active search context, ask about the position, formation, phase of play or tactical objective when the coach's question is underspecified, and decline requests for competition regulations or current results that our corpus does not cover. When retrieval returns no suitable passage, we will ask for clarification or state the coverage limit. For example, a generic request for the best formation should lead to a question about the coach's playing style and available players. We will test these cases with the integrated dialogue. The annotations, cards and search vocabulary require human review, followed by new independent questions before we can report a validated performance estimate.
+
+The full ranked IDs, scores, accepted IDs and comparison summaries are saved in `results/tactical_retrieval_v2.json`. The published reference `results/tactical_retrieval.json` and the initial model baselines `results/tactical_minilm.json` and `results/tactical_e5_dense.json` are preserved. The evaluation command reproduces the four optimized variants; the historical `--minilm` and `--dense` options print evaluations on the current corpus without overwriting the original results. With CPU threads limited to four, mean time per question after the first was approximately 0.09 s without the reranker and 0.46 s with it. Full reranking of all 30 cards was slower and reduced recall, so we apply it to the shortlist only. The local run used Sentence Transformers 5.7.0, ChromaDB 1.5.9, PyTorch 2.16.0, Transformers 5.27.1, Hugging Face Hub 2.8.0, NumPy 2.4.6 and scikit-learn 1.9.1. Full generation with the local Qwen model is scheduled for step 9.
 
 ## Project files
 
@@ -68,7 +81,7 @@ ScoutBot/
       extraction_review_corrections.py
       check_extraction_dataset.py
   data/
-    tactical/                    French tactical cards and annotated coach questions
+    tactical/                    French tactical cards, search vocabulary and annotated coach questions
     raw/                         original CSV sources
     manual/                      confirmed identity matches
     processed/                   player catalogue and unresolved join cases

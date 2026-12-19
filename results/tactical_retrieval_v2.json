@@ -1,0 +1,1420 @@
+{
+  "summary": {
+    "model": "intfloat/multilingual-e5-small",
+    "revision": "fd1525a9fd15316a2d503bf26ab031a61d056e98",
+    "corpus_sha256": "4d1c3b209c84147299eee5586129afe0abe71a6b3e78fa3b79a9246ff2d7f5b5",
+    "questions_sha256": "1c09c3ce618e90fbb1154bf152397897b730310fe9fff88c3a2908deb8e920c8",
+    "human_approved_cards": 0,
+    "answerable_count": 30,
+    "recall_at_3": 0.7833333333333333,
+    "filtered_recall_at_3": 0.7833333333333333,
+    "top_1_accuracy": 0.5666666666666667,
+    "filtered_top_1_accuracy": 0.5666666666666667,
+    "out_of_scope_rejected": 4,
+    "out_of_scope_count": 5,
+    "ambiguous_rejected": 0,
+    "ambiguous_count": 3,
+    "human_approved_questions": 0,
+    "threshold": 0.8,
+    "lexical_weight": 0.35,
+    "lexical_analyzer": "word",
+    "enriched": true,
+    "reranker": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+    "reranker_revision": "1427fd652930e4ba29e8149678df786c240d8825",
+    "mean_seconds_per_query_after_first": 0.4553874432474274
+  },
+  "questions": [
+    {
+      "id": "Q01",
+      "question": "Mon gardien panique quand les centraux lui rendent le ballon. Quelles capacités travailler ?",
+      "expected_ids": "T01",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T01",
+          "similarity": 0.8660087585449219,
+          "ranking_score": 1.0,
+          "rerank_score": -4.148115158081055
+        },
+        {
+          "id": "T14",
+          "similarity": 0.8488084077835083,
+          "ranking_score": 0.5464848112337297,
+          "rerank_score": -5.5766730308532715
+        },
+        {
+          "id": "T25",
+          "similarity": 0.8522312045097351,
+          "ranking_score": 0.6488262041512548,
+          "rerank_score": -5.758006572723389
+        }
+      ],
+      "accepted_ids": [
+        "T01",
+        "T14",
+        "T25"
+      ],
+      "recall_at_3": 1.0,
+      "filtered_recall_at_3": 1.0,
+      "first_relevant": true,
+      "filtered_first_relevant": true
+    },
+    {
+      "id": "Q02",
+      "question": "Je veux lancer mes offensives depuis la charnière sans multiplier les dégagements. Quel défenseur privilégier ?",
+      "expected_ids": "T02",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T02",
+          "similarity": 0.8679230809211731,
+          "ranking_score": 1.0,
+          "rerank_score": -3.3923308849334717
+        },
+        {
+          "id": "T03",
+          "similarity": 0.8559287786483765,
+          "ranking_score": 0.7205048291345764,
+          "rerank_score": -4.174414157867432
+        },
+        {
+          "id": "T30",
+          "similarity": 0.8512126207351685,
+          "ranking_score": 0.46781868803197474,
+          "rerank_score": -6.097025394439697
+        }
+      ],
+      "accepted_ids": [
+        "T02",
+        "T03",
+        "T30"
+      ],
+      "recall_at_3": 1.0,
+      "filtered_recall_at_3": 1.0,
+      "first_relevant": true,
+      "filtered_first_relevant": true
+    },
+    {
+      "id": "Q03",
+      "question": "Mes centraux jouent à quarante mètres du but et les adversaires nous prennent dans le dos. Quel profil me faut-il ?",
+      "expected_ids": "T03",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T03",
+          "similarity": 0.8456943035125732,
+          "ranking_score": 0.8021117394983946,
+          "rerank_score": -2.2552945613861084
+        },
+        {
+          "id": "T16",
+          "similarity": 0.8575958013534546,
+          "ranking_score": 0.7685094186231796,
+          "rerank_score": -4.454678058624268
+        },
+        {
+          "id": "T14",
+          "similarity": 0.8632550239562988,
+          "ranking_score": 0.7826388845237136,
+          "rerank_score": -4.920831203460693
+        }
+      ],
+      "accepted_ids": [
+        "T03",
+        "T16",
+        "T14"
+      ],
+      "recall_at_3": 1.0,
+      "filtered_recall_at_3": 1.0,
+      "first_relevant": true,
+      "filtered_first_relevant": true
+    },
+    {
+      "id": "Q04",
+      "question": "Leurs joueurs de côté arrivent trop facilement à envoyer des ballons dans notre surface. Qu'attendre de mes arrières de couloir ?",
+      "expected_ids": "T04",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T12",
+          "similarity": 0.8572967052459717,
+          "ranking_score": 0.818176213398958,
+          "rerank_score": -4.268485069274902
+        },
+        {
+          "id": "T04",
+          "similarity": 0.8571029305458069,
+          "ranking_score": 0.8104391911695272,
+          "rerank_score": -4.683564186096191
+        },
+        {
+          "id": "T29",
+          "similarity": 0.8489472270011902,
+          "ranking_score": 0.8094287566861855,
+          "rerank_score": -5.349340915679932
+        }
+      ],
+      "accepted_ids": [
+        "T12",
+        "T04",
+        "T29"
+      ],
+      "recall_at_3": 1.0,
+      "filtered_recall_at_3": 1.0,
+      "first_relevant": false,
+      "filtered_first_relevant": false
+    },
+    {
+      "id": "Q05",
+      "question": "Mon ailier gauche se recentre souvent, comment occuper l'espace qu'il laisse sur le bord du terrain ?",
+      "expected_ids": "T05",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T06",
+          "similarity": 0.8460952639579773,
+          "ranking_score": 0.7427780666166729,
+          "rerank_score": -3.4166791439056396
+        },
+        {
+          "id": "T12",
+          "similarity": 0.8506912589073181,
+          "ranking_score": 0.9324667725021702,
+          "rerank_score": -3.9039626121520996
+        },
+        {
+          "id": "T13",
+          "similarity": 0.8387625813484192,
+          "ranking_score": 0.825494607516982,
+          "rerank_score": -3.9933228492736816
+        }
+      ],
+      "accepted_ids": [
+        "T06",
+        "T12",
+        "T13"
+      ],
+      "recall_at_3": 0.0,
+      "filtered_recall_at_3": 0.0,
+      "first_relevant": false,
+      "filtered_first_relevant": false
+    },
+    {
+      "id": "Q06",
+      "question": "J'aimerais que mon arrière droit accompagne les milieux au coeur du jeu quand nous avons le ballon. Quel est ce rôle ?",
+      "expected_ids": "T06",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T04",
+          "similarity": 0.8758609294891357,
+          "ranking_score": 1.0,
+          "rerank_score": -3.225674629211426
+        },
+        {
+          "id": "T06",
+          "similarity": 0.8741354942321777,
+          "ranking_score": 0.8205738741182754,
+          "rerank_score": -3.241121292114258
+        },
+        {
+          "id": "T05",
+          "similarity": 0.8703711628913879,
+          "ranking_score": 0.8258873537027696,
+          "rerank_score": -5.336864471435547
+        }
+      ],
+      "accepted_ids": [
+        "T04",
+        "T06",
+        "T05"
+      ],
+      "recall_at_3": 1.0,
+      "filtered_recall_at_3": 1.0,
+      "first_relevant": false,
+      "filtered_first_relevant": false
+    },
+    {
+      "id": "Q07",
+      "question": "Dans une défense à trois, qui doit occuper à lui seul toute la bande droite ?",
+      "expected_ids": "T07",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T17",
+          "similarity": 0.8374186158180237,
+          "ranking_score": 1.0,
+          "rerank_score": -3.100255250930786
+        },
+        {
+          "id": "T20",
+          "similarity": 0.8198443055152893,
+          "ranking_score": 0.725750408518267,
+          "rerank_score": -3.4725189208984375
+        },
+        {
+          "id": "T19",
+          "similarity": 0.8192833065986633,
+          "ranking_score": 0.7431987438031362,
+          "rerank_score": -4.4114274978637695
+        }
+      ],
+      "accepted_ids": [
+        "T17",
+        "T20",
+        "T19"
+      ],
+      "recall_at_3": 0.0,
+      "filtered_recall_at_3": 0.0,
+      "first_relevant": false,
+      "filtered_first_relevant": false
+    },
+    {
+      "id": "Q08",
+      "question": "Quel type de milieu peut faire écran juste devant ma charnière ?",
+      "expected_ids": "T08",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T08",
+          "similarity": 0.8408221006393433,
+          "ranking_score": 1.0,
+          "rerank_score": -2.5953214168548584
+        },
+        {
+          "id": "T03",
+          "similarity": 0.8234382271766663,
+          "ranking_score": 0.5913675944440983,
+          "rerank_score": -5.411901950836182
+        },
+        {
+          "id": "T10",
+          "similarity": 0.8253089189529419,
+          "ranking_score": 0.6361230022061076,
+          "rerank_score": -6.616394519805908
+        }
+      ],
+      "accepted_ids": [
+        "T08",
+        "T03",
+        "T10"
+      ],
+      "recall_at_3": 1.0,
+      "filtered_recall_at_3": 1.0,
+      "first_relevant": true,
+      "filtered_first_relevant": true
+    },
+    {
+      "id": "Q09",
+      "question": "J'ai besoin d'un joueur qui dicte le tempo assez loin des attaquants et distribue vers les deux flancs. Quel rôle ?",
+      "expected_ids": "T09",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T09",
+          "similarity": 0.8774092793464661,
+          "ranking_score": 0.7494814411183178,
+          "rerank_score": -4.391445636749268
+        },
+        {
+          "id": "T11",
+          "similarity": 0.867202639579773,
+          "ranking_score": 0.6199038864003432,
+          "rerank_score": -5.512657642364502
+        },
+        {
+          "id": "T02",
+          "similarity": 0.8674966096878052,
+          "ranking_score": 0.6059499360448104,
+          "rerank_score": -7.172364234924316
+        }
+      ],
+      "accepted_ids": [
+        "T09",
+        "T11",
+        "T02"
+      ],
+      "recall_at_3": 1.0,
+      "filtered_recall_at_3": 1.0,
+      "first_relevant": true,
+      "filtered_first_relevant": true
+    },
+    {
+      "id": "Q10",
+      "question": "Je voudrais un milieu capable de surgir dans les seize mètres adverses puis de revenir protéger les siens.",
+      "expected_ids": "T10",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T08",
+          "similarity": 0.8135615587234497,
+          "ranking_score": 0.8502134253741545,
+          "rerank_score": -5.518580913543701
+        },
+        {
+          "id": "T19",
+          "similarity": 0.8088558912277222,
+          "ranking_score": 0.7381966561977902,
+          "rerank_score": -6.736090183258057
+        },
+        {
+          "id": "T10",
+          "similarity": 0.8078393340110779,
+          "ranking_score": 0.6893555126209037,
+          "rerank_score": -7.444638252258301
+        }
+      ],
+      "accepted_ids": [
+        "T08",
+        "T19",
+        "T10"
+      ],
+      "recall_at_3": 1.0,
+      "filtered_recall_at_3": 1.0,
+      "first_relevant": false,
+      "filtered_first_relevant": false
+    },
+    {
+      "id": "Q11",
+      "question": "Qui peut alimenter mon buteur en ballons dans les intervalles juste derrière lui ?",
+      "expected_ids": "T11",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T15",
+          "similarity": 0.8490517139434814,
+          "ranking_score": 0.8103542760940031,
+          "rerank_score": -5.132461071014404
+        },
+        {
+          "id": "T16",
+          "similarity": 0.8520093560218811,
+          "ranking_score": 0.9328907949768304,
+          "rerank_score": -5.898620128631592
+        },
+        {
+          "id": "T13",
+          "similarity": 0.8409151434898376,
+          "ranking_score": 0.8314161909490443,
+          "rerank_score": -6.9172234535217285
+        }
+      ],
+      "accepted_ids": [
+        "T15",
+        "T16",
+        "T13"
+      ],
+      "recall_at_3": 0.0,
+      "filtered_recall_at_3": 0.0,
+      "first_relevant": false,
+      "filtered_first_relevant": false
+    },
+    {
+      "id": "Q12",
+      "question": "Quel profil pour éliminer le défenseur adverse le long de la touche puis servir mes attaquants ?",
+      "expected_ids": "T12",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T12",
+          "similarity": 0.8518914580345154,
+          "ranking_score": 0.8684902115667898,
+          "rerank_score": 2.833739757537842
+        },
+        {
+          "id": "T16",
+          "similarity": 0.8566014766693115,
+          "ranking_score": 0.7313725716444115,
+          "rerank_score": -0.8771149516105652
+        },
+        {
+          "id": "T02",
+          "similarity": 0.8597996830940247,
+          "ranking_score": 0.8957903979040633,
+          "rerank_score": -1.6989175081253052
+        }
+      ],
+      "accepted_ids": [
+        "T12",
+        "T16",
+        "T02"
+      ],
+      "recall_at_3": 1.0,
+      "filtered_recall_at_3": 1.0,
+      "first_relevant": true,
+      "filtered_first_relevant": true
+    },
+    {
+      "id": "Q13",
+      "question": "J'ai un gaucher qui part de la droite et veut finir ses actions en frappant. Comment l'utiliser ?",
+      "expected_ids": "T13",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T13",
+          "similarity": 0.8428853154182434,
+          "ranking_score": 0.8088392307564596,
+          "rerank_score": -3.398076057434082
+        },
+        {
+          "id": "T05",
+          "similarity": 0.842631459236145,
+          "ranking_score": 0.7862653942568086,
+          "rerank_score": -6.587311267852783
+        },
+        {
+          "id": "T20",
+          "similarity": 0.826826810836792,
+          "ranking_score": 0.7765352581402976,
+          "rerank_score": -8.63805866241455
+        }
+      ],
+      "accepted_ids": [
+        "T13",
+        "T05",
+        "T20"
+      ],
+      "recall_at_3": 1.0,
+      "filtered_recall_at_3": 1.0,
+      "first_relevant": true,
+      "filtered_first_relevant": true
+    },
+    {
+      "id": "Q14",
+      "question": "Mon avant-centre quitte constamment la pointe pour attirer un stoppeur et permettre aux autres de plonger. Comment appelle-t-on ça ?",
+      "expected_ids": "T14",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T14",
+          "similarity": 0.859894335269928,
+          "ranking_score": 0.7859488201334502,
+          "rerank_score": -1.3693879842758179
+        },
+        {
+          "id": "T15",
+          "similarity": 0.8565100431442261,
+          "ranking_score": 0.7229531858472371,
+          "rerank_score": -3.155890703201294
+        },
+        {
+          "id": "T16",
+          "similarity": 0.8716484904289246,
+          "ranking_score": 1.0,
+          "rerank_score": -3.487739324569702
+        }
+      ],
+      "accepted_ids": [
+        "T14",
+        "T15",
+        "T16"
+      ],
+      "recall_at_3": 1.0,
+      "filtered_recall_at_3": 1.0,
+      "first_relevant": true,
+      "filtered_first_relevant": true
+    },
+    {
+      "id": "Q15",
+      "question": "Comment conserver les ballons aériens envoyés vers mon neuf quand toute mon équipe est encore dans son camp ?",
+      "expected_ids": "T15",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T15",
+          "similarity": 0.8503773808479309,
+          "ranking_score": 0.7346329139051154,
+          "rerank_score": -4.357863903045654
+        },
+        {
+          "id": "T03",
+          "similarity": 0.8374018669128418,
+          "ranking_score": 0.8176352587895659,
+          "rerank_score": -7.629104137420654
+        },
+        {
+          "id": "T26",
+          "similarity": 0.8480467200279236,
+          "ranking_score": 0.6957120712239828,
+          "rerank_score": -7.884609222412109
+        }
+      ],
+      "accepted_ids": [
+        "T15",
+        "T03",
+        "T26"
+      ],
+      "recall_at_3": 1.0,
+      "filtered_recall_at_3": 1.0,
+      "first_relevant": true,
+      "filtered_first_relevant": true
+    },
+    {
+      "id": "Q16",
+      "question": "Je veux un buteur qui parte à la limite du hors-jeu et gagne la course contre les stoppeurs.",
+      "expected_ids": "T16",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T16",
+          "similarity": 0.8328747749328613,
+          "ranking_score": 1.0,
+          "rerank_score": -0.5419614911079407
+        },
+        {
+          "id": "T01",
+          "similarity": 0.8250409364700317,
+          "ranking_score": 0.5775114916309406,
+          "rerank_score": -6.359559059143066
+        },
+        {
+          "id": "T02",
+          "similarity": 0.8203763365745544,
+          "ranking_score": 0.5391457555085525,
+          "rerank_score": -6.562513828277588
+        }
+      ],
+      "accepted_ids": [
+        "T16",
+        "T01",
+        "T02"
+      ],
+      "recall_at_3": 1.0,
+      "filtered_recall_at_3": 1.0,
+      "first_relevant": true,
+      "filtered_first_relevant": true
+    },
+    {
+      "id": "Q17",
+      "question": "Quelles sont les exigences d'un 4-3-3 avec une seule sentinelle ?",
+      "expected_ids": "T17;T08",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T08",
+          "similarity": 0.8562744855880737,
+          "ranking_score": 1.0,
+          "rerank_score": 0.4488159418106079
+        },
+        {
+          "id": "T17",
+          "similarity": 0.8485208749771118,
+          "ranking_score": 0.6564212629536791,
+          "rerank_score": -0.8702293038368225
+        },
+        {
+          "id": "T20",
+          "similarity": 0.8292075395584106,
+          "ranking_score": 0.6333598862009066,
+          "rerank_score": -1.3879456520080566
+        }
+      ],
+      "accepted_ids": [
+        "T08",
+        "T17",
+        "T20"
+      ],
+      "recall_at_3": 1.0,
+      "filtered_recall_at_3": 1.0,
+      "first_relevant": true,
+      "filtered_first_relevant": true
+    },
+    {
+      "id": "Q18",
+      "question": "Je dispose de deux récupérateurs et d'un créateur derrière une pointe isolée. Quelle formation exploite ces joueurs ?",
+      "expected_ids": "T18",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T18",
+          "similarity": 0.8525547385215759,
+          "ranking_score": 0.9423668114316144,
+          "rerank_score": -1.2561066150665283
+        },
+        {
+          "id": "T19",
+          "similarity": 0.8377591967582703,
+          "ranking_score": 0.7649012734401137,
+          "rerank_score": -4.116437911987305
+        },
+        {
+          "id": "T21",
+          "similarity": 0.8356812000274658,
+          "ranking_score": 0.8114751133910559,
+          "rerank_score": -4.237379550933838
+        }
+      ],
+      "accepted_ids": [
+        "T18",
+        "T19",
+        "T21"
+      ],
+      "recall_at_3": 1.0,
+      "filtered_recall_at_3": 1.0,
+      "first_relevant": true,
+      "filtered_first_relevant": true
+    },
+    {
+      "id": "Q19",
+      "question": "Comment organiser trois défenseurs, deux pointes et des joueurs de couloir sur toute la hauteur du terrain ?",
+      "expected_ids": "T19;T07",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T17",
+          "similarity": 0.8746131658554077,
+          "ranking_score": 0.9960006880911407,
+          "rerank_score": 1.3363486528396606
+        },
+        {
+          "id": "T19",
+          "similarity": 0.8579288721084595,
+          "ranking_score": 0.8537659730253888,
+          "rerank_score": -0.6173287034034729
+        },
+        {
+          "id": "T21",
+          "similarity": 0.850485622882843,
+          "ranking_score": 0.7121171705698355,
+          "rerank_score": -2.1261255741119385
+        }
+      ],
+      "accepted_ids": [
+        "T17",
+        "T19",
+        "T21"
+      ],
+      "recall_at_3": 0.5,
+      "filtered_recall_at_3": 0.5,
+      "first_relevant": false,
+      "filtered_first_relevant": false
+    },
+    {
+      "id": "Q20",
+      "question": "Quelles permutations peut-on envisager avec trois défenseurs et un trio offensif en 3-4-3 ?",
+      "expected_ids": "T20",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T20",
+          "similarity": 0.8924352526664734,
+          "ranking_score": 1.0,
+          "rerank_score": 5.492949485778809
+        },
+        {
+          "id": "T17",
+          "similarity": 0.8789347410202026,
+          "ranking_score": 0.729518241719608,
+          "rerank_score": 0.7789638638496399
+        },
+        {
+          "id": "T19",
+          "similarity": 0.8573340177536011,
+          "ranking_score": 0.5696688240089456,
+          "rerank_score": -3.2898037433624268
+        }
+      ],
+      "accepted_ids": [
+        "T20",
+        "T17",
+        "T19"
+      ],
+      "recall_at_3": 1.0,
+      "filtered_recall_at_3": 1.0,
+      "first_relevant": true,
+      "filtered_first_relevant": true
+    },
+    {
+      "id": "Q21",
+      "question": "Quels problèmes peut poser un 4-4-2 à plat contre une équipe avec trois joueurs axiaux au milieu ?",
+      "expected_ids": "T21",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T21",
+          "similarity": 0.8865341544151306,
+          "ranking_score": 0.8461711797538514,
+          "rerank_score": 2.959218740463257
+        },
+        {
+          "id": "T17",
+          "similarity": 0.8603135347366333,
+          "ranking_score": 0.688832153777604,
+          "rerank_score": -2.1106228828430176
+        },
+        {
+          "id": "T07",
+          "similarity": 0.8201161623001099,
+          "ranking_score": 0.58197149583386,
+          "rerank_score": -6.308565139770508
+        }
+      ],
+      "accepted_ids": [
+        "T21",
+        "T17",
+        "T07"
+      ],
+      "recall_at_3": 1.0,
+      "filtered_recall_at_3": 1.0,
+      "first_relevant": true,
+      "filtered_first_relevant": true
+    },
+    {
+      "id": "Q22",
+      "question": "Je veux empêcher le gardien adverse de trouver une sortie courte dès la première passe. Comment se placer collectivement ?",
+      "expected_ids": "T22",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T01",
+          "similarity": 0.8678699135780334,
+          "ranking_score": 0.9693853700726403,
+          "rerank_score": -1.1589808464050293
+        },
+        {
+          "id": "T30",
+          "similarity": 0.866942286491394,
+          "ranking_score": 0.6914903449829437,
+          "rerank_score": -4.665159702301025
+        },
+        {
+          "id": "T28",
+          "similarity": 0.8699862360954285,
+          "ranking_score": 0.7157758662116687,
+          "rerank_score": -5.768800735473633
+        }
+      ],
+      "accepted_ids": [
+        "T01",
+        "T30",
+        "T28"
+      ],
+      "recall_at_3": 0.0,
+      "filtered_recall_at_3": 0.0,
+      "first_relevant": false,
+      "filtered_first_relevant": false
+    },
+    {
+      "id": "Q23",
+      "question": "On ne veut pas courir après le ballon jusque devant leur surface mais on ne veut pas subir devant notre but. Quelle organisation choisir ?",
+      "expected_ids": "T23",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T26",
+          "similarity": 0.8572536110877991,
+          "ranking_score": 0.9942741591011106,
+          "rerank_score": -2.884922742843628
+        },
+        {
+          "id": "T30",
+          "similarity": 0.8569941520690918,
+          "ranking_score": 0.8532401464069443,
+          "rerank_score": -4.401363849639893
+        },
+        {
+          "id": "T15",
+          "similarity": 0.8575437068939209,
+          "ranking_score": 0.785004817918224,
+          "rerank_score": -5.111351013183594
+        }
+      ],
+      "accepted_ids": [
+        "T26",
+        "T30",
+        "T15"
+      ],
+      "recall_at_3": 0.0,
+      "filtered_recall_at_3": 0.0,
+      "first_relevant": false,
+      "filtered_first_relevant": false
+    },
+    {
+      "id": "Q24",
+      "question": "Nous menons d'un but et souhaitons fermer toute la zone devant notre surface. Quelles consignes donner ?",
+      "expected_ids": "T24",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T24",
+          "similarity": 0.8327211141586304,
+          "ranking_score": 0.8670488071875793,
+          "rerank_score": -1.8939789533615112
+        },
+        {
+          "id": "T25",
+          "similarity": 0.8404099941253662,
+          "ranking_score": 0.738288237045032,
+          "rerank_score": -6.228287220001221
+        },
+        {
+          "id": "T15",
+          "similarity": 0.8399205207824707,
+          "ranking_score": 0.8305970824146223,
+          "rerank_score": -7.357517242431641
+        }
+      ],
+      "accepted_ids": [
+        "T24",
+        "T25",
+        "T15"
+      ],
+      "recall_at_3": 1.0,
+      "filtered_recall_at_3": 1.0,
+      "first_relevant": true,
+      "filtered_first_relevant": true
+    },
+    {
+      "id": "Q25",
+      "question": "À peine un de nos joueurs perd le cuir, comment empêcher le porteur adverse de repartir ?",
+      "expected_ids": "T25",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T25",
+          "similarity": 0.844631552696228,
+          "ranking_score": 0.9540753037170384,
+          "rerank_score": -1.7221012115478516
+        },
+        {
+          "id": "T04",
+          "similarity": 0.8285744190216064,
+          "ranking_score": 0.7526809384520428,
+          "rerank_score": -7.099421977996826
+        },
+        {
+          "id": "T01",
+          "similarity": 0.8378688097000122,
+          "ranking_score": 0.7173590904079643,
+          "rerank_score": -9.31804084777832
+        }
+      ],
+      "accepted_ids": [
+        "T25",
+        "T04",
+        "T01"
+      ],
+      "recall_at_3": 1.0,
+      "filtered_recall_at_3": 1.0,
+      "first_relevant": true,
+      "filtered_first_relevant": true
+    },
+    {
+      "id": "Q26",
+      "question": "Quand nous sommes trop dispersés pour récupérer immédiatement, quelle réaction demander à l'ensemble de l'équipe ?",
+      "expected_ids": "T26",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T25",
+          "similarity": 0.8280602097511292,
+          "ranking_score": 0.8444700151379702,
+          "rerank_score": -1.9117684364318848
+        },
+        {
+          "id": "T26",
+          "similarity": 0.8233373165130615,
+          "ranking_score": 0.6646802802674242,
+          "rerank_score": -2.2668869495391846
+        },
+        {
+          "id": "T23",
+          "similarity": 0.8029016256332397,
+          "ranking_score": 0.6197009411862551,
+          "rerank_score": -6.103440761566162
+        }
+      ],
+      "accepted_ids": [
+        "T25",
+        "T26",
+        "T23"
+      ],
+      "recall_at_3": 1.0,
+      "filtered_recall_at_3": 1.0,
+      "first_relevant": false,
+      "filtered_first_relevant": false
+    },
+    {
+      "id": "Q27",
+      "question": "On récupère au milieu et il reste de grands espaces derrière leurs latéraux montés. Comment en profiter avant leur retour ?",
+      "expected_ids": "T27",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T06",
+          "similarity": 0.8635165095329285,
+          "ranking_score": 0.8645440274331286,
+          "rerank_score": -4.31182336807251
+        },
+        {
+          "id": "T26",
+          "similarity": 0.8574419021606445,
+          "ranking_score": 0.9125877186478453,
+          "rerank_score": -5.460057735443115
+        },
+        {
+          "id": "T30",
+          "similarity": 0.8384591937065125,
+          "ranking_score": 0.5948246647502524,
+          "rerank_score": -6.0926899909973145
+        }
+      ],
+      "accepted_ids": [
+        "T06",
+        "T26",
+        "T30"
+      ],
+      "recall_at_3": 0.0,
+      "filtered_recall_at_3": 0.0,
+      "first_relevant": false,
+      "filtered_first_relevant": false
+    },
+    {
+      "id": "Q28",
+      "question": "Nous récupérons mais deux adversaires nous encerclent tout de suite. Comment réussir la première sortie de balle ?",
+      "expected_ids": "T28",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T25",
+          "similarity": 0.8593316674232483,
+          "ranking_score": 0.5661046832479247,
+          "rerank_score": -2.555039405822754
+        },
+        {
+          "id": "T28",
+          "similarity": 0.8700360059738159,
+          "ranking_score": 0.8654162380484361,
+          "rerank_score": -3.9839251041412354
+        },
+        {
+          "id": "T01",
+          "similarity": 0.8517513871192932,
+          "ranking_score": 0.771959494232577,
+          "rerank_score": -4.655767440795898
+        }
+      ],
+      "accepted_ids": [
+        "T25",
+        "T28",
+        "T01"
+      ],
+      "recall_at_3": 1.0,
+      "filtered_recall_at_3": 1.0,
+      "first_relevant": false,
+      "filtered_first_relevant": false
+    },
+    {
+      "id": "Q29",
+      "question": "Tout le bloc adverse coulisse à gauche. Comment tirer parti du joueur isolé à droite ?",
+      "expected_ids": "T29",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T13",
+          "similarity": 0.8437623977661133,
+          "ranking_score": 0.7450269735567508,
+          "rerank_score": -4.433961868286133
+        },
+        {
+          "id": "T29",
+          "similarity": 0.8519759178161621,
+          "ranking_score": 0.8690672702898283,
+          "rerank_score": -5.460629940032959
+        },
+        {
+          "id": "T23",
+          "similarity": 0.8542075753211975,
+          "ranking_score": 1.0,
+          "rerank_score": -7.034956932067871
+        }
+      ],
+      "accepted_ids": [
+        "T13",
+        "T29",
+        "T23"
+      ],
+      "recall_at_3": 1.0,
+      "filtered_recall_at_3": 1.0,
+      "first_relevant": false,
+      "filtered_first_relevant": false
+    },
+    {
+      "id": "Q30",
+      "question": "Comment éviter de nous faire surprendre quand cinq joueurs sont engagés dans l'attaque ?",
+      "expected_ids": "T30",
+      "type": "answerable",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T30",
+          "similarity": 0.8306906223297119,
+          "ranking_score": 0.5766991096211086,
+          "rerank_score": -5.007818698883057
+        },
+        {
+          "id": "T19",
+          "similarity": 0.8292295336723328,
+          "ranking_score": 0.7198034375582691,
+          "rerank_score": -5.067315101623535
+        },
+        {
+          "id": "T14",
+          "similarity": 0.8500369191169739,
+          "ranking_score": 0.8064697720699381,
+          "rerank_score": -7.5241546630859375
+        }
+      ],
+      "accepted_ids": [
+        "T30",
+        "T19",
+        "T14"
+      ],
+      "recall_at_3": 1.0,
+      "filtered_recall_at_3": 1.0,
+      "first_relevant": true,
+      "filtered_first_relevant": true
+    },
+    {
+      "id": "Q31",
+      "question": "Quel est le meilleur système ?",
+      "expected_ids": "",
+      "type": "ambiguous",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T19",
+          "similarity": 0.8178926706314087,
+          "ranking_score": 1.0,
+          "rerank_score": -4.221038341522217
+        },
+        {
+          "id": "T25",
+          "similarity": 0.7893120646476746,
+          "ranking_score": 0.6445896495890217,
+          "rerank_score": -5.196135997772217
+        },
+        {
+          "id": "T29",
+          "similarity": 0.7937173843383789,
+          "ranking_score": 0.705304935799514,
+          "rerank_score": -5.62240743637085
+        }
+      ],
+      "accepted_ids": [
+        "T19"
+      ]
+    },
+    {
+      "id": "Q32",
+      "question": "Comment faire mieux au milieu ?",
+      "expected_ids": "",
+      "type": "ambiguous",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T21",
+          "similarity": 0.8560739755630493,
+          "ranking_score": 0.9206164850382033,
+          "rerank_score": -4.390716552734375
+        },
+        {
+          "id": "T08",
+          "similarity": 0.8287318348884583,
+          "ranking_score": 0.7195393824315233,
+          "rerank_score": -4.464147090911865
+        },
+        {
+          "id": "T10",
+          "similarity": 0.8347915410995483,
+          "ranking_score": 0.7248173652460128,
+          "rerank_score": -6.204159259796143
+        }
+      ],
+      "accepted_ids": [
+        "T21",
+        "T08",
+        "T10"
+      ]
+    },
+    {
+      "id": "Q33",
+      "question": "Quel joueur faut-il choisir ?",
+      "expected_ids": "",
+      "type": "ambiguous",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T11",
+          "similarity": 0.8426986932754517,
+          "ranking_score": 0.728933297209442,
+          "rerank_score": -4.0776047706604
+        },
+        {
+          "id": "T28",
+          "similarity": 0.8248130083084106,
+          "ranking_score": 0.7057230837703217,
+          "rerank_score": -4.851457595825195
+        },
+        {
+          "id": "T29",
+          "similarity": 0.8213275074958801,
+          "ranking_score": 0.6971132052421724,
+          "rerank_score": -6.438412189483643
+        }
+      ],
+      "accepted_ids": [
+        "T11",
+        "T28",
+        "T29"
+      ]
+    },
+    {
+      "id": "Q34",
+      "question": "Quelle météo est prévue demain à Lyon ?",
+      "expected_ids": "",
+      "type": "out_of_scope",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T14",
+          "similarity": 0.7507443428039551,
+          "ranking_score": 0.65,
+          "rerank_score": -5.7915825843811035
+        },
+        {
+          "id": "T20",
+          "similarity": 0.7488714456558228,
+          "ranking_score": 0.6194803943103827,
+          "rerank_score": -7.351956367492676
+        },
+        {
+          "id": "T29",
+          "similarity": 0.7278860211372375,
+          "ranking_score": 0.6275145356004537,
+          "rerank_score": -7.77007532119751
+        }
+      ],
+      "accepted_ids": []
+    },
+    {
+      "id": "Q35",
+      "question": "Comment préparer une tarte aux pommes ?",
+      "expected_ids": "",
+      "type": "out_of_scope",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T20",
+          "similarity": 0.7799192667007446,
+          "ranking_score": 0.6356692950801055,
+          "rerank_score": -5.165918827056885
+        },
+        {
+          "id": "T21",
+          "similarity": 0.7844911813735962,
+          "ranking_score": 0.65,
+          "rerank_score": -5.823624134063721
+        },
+        {
+          "id": "T15",
+          "similarity": 0.7737266421318054,
+          "ranking_score": 0.7287142563106166,
+          "rerank_score": -7.319240570068359
+        }
+      ],
+      "accepted_ids": []
+    },
+    {
+      "id": "Q36",
+      "question": "Quel est le résultat du dernier match du PSG ?",
+      "expected_ids": "",
+      "type": "out_of_scope",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T14",
+          "similarity": 0.7980729341506958,
+          "ranking_score": 0.6916692026845862,
+          "rerank_score": -2.509469985961914
+        },
+        {
+          "id": "T25",
+          "similarity": 0.7845877408981323,
+          "ranking_score": 0.7156729320072681,
+          "rerank_score": -3.289959669113159
+        },
+        {
+          "id": "T29",
+          "similarity": 0.7800298929214478,
+          "ranking_score": 0.7800835125335861,
+          "rerank_score": -4.332085132598877
+        }
+      ],
+      "accepted_ids": []
+    },
+    {
+      "id": "Q37",
+      "question": "Quel budget de transfert possède Rennes cette saison ?",
+      "expected_ids": "",
+      "type": "out_of_scope",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T14",
+          "similarity": 0.7878934741020203,
+          "ranking_score": 0.8039946492452195,
+          "rerank_score": -7.6255340576171875
+        },
+        {
+          "id": "T26",
+          "similarity": 0.7825586795806885,
+          "ranking_score": 0.8515807789053864,
+          "rerank_score": -8.402831077575684
+        },
+        {
+          "id": "T29",
+          "similarity": 0.778731107711792,
+          "ranking_score": 0.7421593062868399,
+          "rerank_score": -9.372323989868164
+        }
+      ],
+      "accepted_ids": []
+    },
+    {
+      "id": "Q38",
+      "question": "Quelles sont les règles de départage en Ligue des champions ?",
+      "expected_ids": "",
+      "type": "out_of_scope",
+      "review_status": "proposed_ai",
+      "ranked": [
+        {
+          "id": "T30",
+          "similarity": 0.8411150574684143,
+          "ranking_score": 1.0,
+          "rerank_score": -3.382542371749878
+        },
+        {
+          "id": "T14",
+          "similarity": 0.8342260122299194,
+          "ranking_score": 0.798727812694501,
+          "rerank_score": -3.6679766178131104
+        },
+        {
+          "id": "T11",
+          "similarity": 0.8251994252204895,
+          "ranking_score": 0.7641913793192582,
+          "rerank_score": -3.9263675212860107
+        }
+      ],
+      "accepted_ids": [
+        "T30",
+        "T14",
+        "T11"
+      ]
+    }
+  ],
+  "comparison": {
+    "enriched_dense": {
+      "model": "intfloat/multilingual-e5-small",
+      "revision": "fd1525a9fd15316a2d503bf26ab031a61d056e98",
+      "corpus_sha256": "4d1c3b209c84147299eee5586129afe0abe71a6b3e78fa3b79a9246ff2d7f5b5",
+      "questions_sha256": "1c09c3ce618e90fbb1154bf152397897b730310fe9fff88c3a2908deb8e920c8",
+      "human_approved_cards": 0,
+      "answerable_count": 30,
+      "recall_at_3": 0.6833333333333333,
+      "filtered_recall_at_3": 0.6833333333333333,
+      "top_1_accuracy": 0.43333333333333335,
+      "filtered_top_1_accuracy": 0.43333333333333335,
+      "out_of_scope_rejected": 4,
+      "out_of_scope_count": 5,
+      "ambiguous_rejected": 0,
+      "ambiguous_count": 3,
+      "human_approved_questions": 0,
+      "threshold": 0.8,
+      "lexical_weight": 0,
+      "lexical_analyzer": "word",
+      "enriched": true,
+      "reranker": null,
+      "reranker_revision": null,
+      "mean_seconds_per_query_after_first": 0.0819725189200678
+    },
+    "enriched_character_tfidf": {
+      "model": "intfloat/multilingual-e5-small",
+      "revision": "fd1525a9fd15316a2d503bf26ab031a61d056e98",
+      "corpus_sha256": "4d1c3b209c84147299eee5586129afe0abe71a6b3e78fa3b79a9246ff2d7f5b5",
+      "questions_sha256": "1c09c3ce618e90fbb1154bf152397897b730310fe9fff88c3a2908deb8e920c8",
+      "human_approved_cards": 0,
+      "answerable_count": 30,
+      "recall_at_3": 0.7166666666666667,
+      "filtered_recall_at_3": 0.7166666666666667,
+      "top_1_accuracy": 0.4666666666666667,
+      "filtered_top_1_accuracy": 0.4666666666666667,
+      "out_of_scope_rejected": 4,
+      "out_of_scope_count": 5,
+      "ambiguous_rejected": 0,
+      "ambiguous_count": 3,
+      "human_approved_questions": 0,
+      "threshold": 0.8,
+      "lexical_weight": 0.25,
+      "lexical_analyzer": "char_wb",
+      "enriched": true,
+      "reranker": null,
+      "reranker_revision": null,
+      "mean_seconds_per_query_after_first": 0.12262226216576842
+    },
+    "enriched_word_tfidf": {
+      "model": "intfloat/multilingual-e5-small",
+      "revision": "fd1525a9fd15316a2d503bf26ab031a61d056e98",
+      "corpus_sha256": "4d1c3b209c84147299eee5586129afe0abe71a6b3e78fa3b79a9246ff2d7f5b5",
+      "questions_sha256": "1c09c3ce618e90fbb1154bf152397897b730310fe9fff88c3a2908deb8e920c8",
+      "human_approved_cards": 0,
+      "answerable_count": 30,
+      "recall_at_3": 0.7833333333333333,
+      "filtered_recall_at_3": 0.7833333333333333,
+      "top_1_accuracy": 0.4666666666666667,
+      "filtered_top_1_accuracy": 0.4666666666666667,
+      "out_of_scope_rejected": 4,
+      "out_of_scope_count": 5,
+      "ambiguous_rejected": 0,
+      "ambiguous_count": 3,
+      "human_approved_questions": 0,
+      "threshold": 0.8,
+      "lexical_weight": 0.35,
+      "lexical_analyzer": "word",
+      "enriched": true,
+      "reranker": null,
+      "reranker_revision": null,
+      "mean_seconds_per_query_after_first": 0.08922827026706089
+    }
+  }
+}
