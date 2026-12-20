@@ -312,6 +312,29 @@ def exact_clarification(message, text, draft, field, catalogue):
     return None
 
 
+def qualitative_age_fields(text):
+    """Detect qualitative age conditions that require a numerical bound."""
+    #optional or explicitly waived age conditions do not require clarification
+    text = re.sub(r"\b(?:pas forcement|pas necessairement|pas obligatoirement|pas specialement)\b",
+                  "pas besoin de", text)
+    if re.search(r"\b(?:peu importe|sans (?:limite|contrainte|exigence)|aucune (?:limite|contrainte|exigence))\s+(?:(?:l|le|son|de|d)\s+)*age\b", text):
+        return []
+    return mentions(text, {
+        "max_age": r"jeunes?|jeunesse|espoirs?|(?:moins|pas(?: trop)?) (?:ages?|agees?|vieux|vieilles?)|debut de carriere",
+        "min_age": r"experimente(?:e|s|es)?|veterans?|aguerri(?:e|s|es)?|matures?|vieux|vieilles?|agees?|(?:plus|assez|tres|plutot|joueur|attaquant|defenseur|gardien|milieu) ages?|fin de carriere|(?:moins|pas(?: trop)?) jeunes?|joueurs? d experience",
+    })
+
+
+def explicit_exact_age(text):
+    """Recognize an explicitly stated exact age when no inequality was extracted."""
+    if len(re.findall(r"\b\d{1,2} ans\b", text)) != 1:
+        return None
+    match = re.search(r"\b(?:de|qui a|exactement) (\d{1,2}) ans\b", text)
+    if match and not re.search(r"\b(?:moins|plus|partir|autour|pres)\s*$", text[:match.start()]) and not re.match(r"\s*(?:environ|a peu pres|ou plus|ou moins)\b", text[match.end():]):
+        return int(match[1])
+    return None
+
+
 def merge_pending(draft, turn, field):
     """Complete an unfinished request, preserving its other conditions."""
     if turn.intent not in (draft.intent, "refine", "recommend"):
@@ -618,12 +641,24 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
                     data.setdefault("filters", {})["foot"] = feet[0]
                     data.get("preferences", {}).pop("foot", None)
                     request = CriteriaRequest.model_validate(data)
+                age_fields = qualitative_age_fields(text)
+                if request.filters.min_age is None and request.filters.max_age is None:
+                    exact_age = explicit_exact_age(text)
+                    if exact_age is not None and request.clarify in (None, "filters.min_age", "filters.max_age"):
+                        data = request.model_dump(exclude_unset=True, exclude={"clarify"})
+                        data.setdefault("filters", {}).update(min_age=exact_age, max_age=exact_age)
+                        request = CriteriaRequest.model_validate(data)
                 if not request.clarify:
                     #never forward an explicit but unresolved numeric or catalogue condition
                     data = request.model_dump(exclude_unset=True)
                     filters = data.get("filters", {})
+                    #never discard a qualitative age constraint or invent a cutoff
+                    for age_field in age_fields:
+                        if age_field not in filters:
+                            data["clarify"] = "filters." + age_field
+                            break
                     unlimited = re.search(r"\b(?:peu importe|sans limite|sans contrainte|oublie|retire|enleve|supprime|illimite|libre|n importe)\b", text)
-                    if not unlimited:
+                    if not unlimited and not data.get("clarify"):
                         if "max_budget_eur" not in filters and re.search(r"\b(?:budget|millions?|milliers?|euros?)\b", text):
                             data["clarify"] = "filters.max_budget_eur"
                         elif not {"min_age", "max_age"}.intersection(filters) and re.search(r"\b\d{1,2} ans\b", text):
@@ -707,6 +742,12 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
                 candidate = update_search(active, request)
         if candidate.intent in ("recommend", "similar") and not candidate.filters.position and not candidate.clarify and re.search(r"\b(?:milieu|defenseur|lateral|ailier)\b", text):
             candidate = CriteriaRequest.model_validate({**candidate.model_dump(exclude_unset=True), "clarify": "filters.position"})
+        if draft is not None and candidate.intent in ("recommend", "similar") and not candidate.clarify:
+            #a different clarification may have been answered before the age question
+            for age_field in qualitative_age_fields(normalize_text(state["pending_text"])):
+                if getattr(candidate.filters, age_field) is None and age_field not in request.filters.model_fields_set:
+                    candidate = CriteriaRequest.model_validate({**candidate.model_dump(exclude_unset=True), "clarify": "filters." + age_field})
+                    break
         checked, player_ids = validate_catalogue(candidate, catalogue)
     except ClarificationNeeded as error:
         state["pending"] = candidate if candidate.intent != "refine" else None

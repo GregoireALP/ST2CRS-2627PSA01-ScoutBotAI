@@ -348,6 +348,73 @@ class TestDialogue(unittest.TestCase):
         self.assertIn("évaluations de scouting", " ".join(DATA_NOTES))
         self.assertIn("application réelle", " ".join(DATA_NOTES))
 
+    def test_qualitative_age_preserves_the_other_criteria(self):
+        state = new_state()
+        extract = ScriptedExtractor([{"intent": "recommend", "filters": {"position": "ST", "max_budget_eur": 29999999},
+                                      "preferences": {"attributes": ["PAC"]}}])
+        result = answer("Je cherche un jeune attaquant rapide à moins de 30 millions", state, extract,
+                        self.players, self.catalogue)
+        self.assertEqual(result["clarify"], "filters.max_age")
+        self.assertIsNone(result["results"])
+        self.assertEqual(state["pending"].filters.position, "ST")
+        self.assertEqual(state["pending"].filters.max_budget_eur, 29999999)
+        self.assertEqual(state["pending"].preferences.attributes, ["PAC"])
+        result = answer("24 ans", state, extract, self.players, self.catalogue)
+        self.assertTrue(result["player_ids"])
+        self.assertTrue(result["results"]["Age"].le(24).all())
+        self.assertTrue(result["results"]["market_value_ref_eur"].dropna().le(29999999).all())
+        self.assertEqual(state["search"].filters.position, "ST")
+        self.assertEqual(state["search"].preferences.attributes, ["PAC"])
+        self.assertEqual(len(extract.prompts), 1)
+
+    def test_qualitative_age_reformulations_and_explicit_bounds(self):
+        cases = [
+            ("Un attaquant très jeune", {}, None, "filters.max_age"),
+            ("Un attaquant pas trop vieux", {}, None, "filters.max_age"),
+            ("Un attaquant expérimenté", {}, None, "filters.min_age"),
+            ("Un attaquant de début de carrière", {}, None, "filters.max_age"),
+            ("Un attaquant pas forcément jeune", {}, None, None),
+            ("Un attaquant encore jeune, moins de 25 ans", {"max_age": 24}, None, None),
+            ("Un vétéran de 30 ans minimum", {"min_age": 30}, None, None),
+            ("Un jeune attaquant de 22 ans", {}, "filters.max_age", None),
+            ("Un attaquant de 22 ans", {}, "filters.max_age", None),
+        ]
+        for wording, filters, initial_clarify, expected in cases:
+            with self.subTest(wording=wording):
+                output = {"intent": "recommend", "filters": {"position": "ST", **filters}}
+                if initial_clarify:
+                    output["clarify"] = initial_clarify
+                state = new_state()
+                result = answer(wording, state, ScriptedExtractor([output]), self.players, self.catalogue)
+                self.assertEqual(result["clarify"], expected)
+                if expected:
+                    self.assertIsNone(result["results"])
+                else:
+                    self.assertIsNotNone(result["results"])
+                if initial_clarify:
+                    self.assertEqual(state["search"].filters.min_age, 22)
+                    self.assertEqual(state["search"].filters.max_age, 22)
+
+    def test_qualitative_age_after_another_clarification_or_refinement(self):
+        state = new_state()
+        extract = ScriptedExtractor([
+            {"intent": "recommend", "filters": {"max_budget_eur": 40000000}, "clarify": "filters.position"},
+            {"intent": "recommend", "filters": {"position": "CDM"}},
+            {"intent": "refine"},
+        ])
+        first = answer("Un jeune milieu à 40 millions maximum", state, extract, self.players, self.catalogue)
+        self.assertEqual(first["clarify"], "filters.position")
+        self.assertEqual(answer("Milieu défensif", state, extract, self.players, self.catalogue)["clarify"], "filters.max_age")
+        answer("25 ans", state, extract, self.players, self.catalogue)
+        self.assertEqual(state["search"].filters.max_age, 25)
+        self.assertEqual(answer("Plus jeune", state, extract, self.players, self.catalogue)["clarify"], "filters.max_age")
+        self.assertEqual(state["search"].filters.max_age, 25)
+        final = answer("22 ans", state, extract, self.players, self.catalogue)
+        self.assertEqual(state["search"].filters.max_age, 22)
+        self.assertEqual(state["search"].filters.max_budget_eur, 40000000)
+        self.assertEqual(state["search"].filters.position, "CDM")
+        self.assertTrue(final["results"]["Age"].le(22).all())
+
 
 if __name__ == "__main__":
     unittest.main()

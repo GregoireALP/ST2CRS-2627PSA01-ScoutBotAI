@@ -54,6 +54,8 @@ Anaëlle's second terminal review confirmed these features and the Windows encod
 
 After the final successful terminal review, we made presentation-only adjustments for the Streamlit handoff. The French Markdown replies retain the scores, characteristics and case-specific cautions. General limitations are available through `DATA_NOTES`, and source references are available through the existing `sources` return field for display in a separate expandable section. The README documents the interface usage and per-turn source history. The latest suite passes 120 tests in 34.020 s. This closes the technical work of step 9, with manual publication pending.
 
+After the integration commit `5b6d0f7`, Anaëlle confirmed the clean terminal presentation and identified an undefined age condition that was lost before ranking. We now ask for the relevant age bound when a qualitative request such as “jeune”, “plus jeune” or “expérimenté” has no explicit bound. The pending request preserves position, budget and qualities. Real CPU checks confirm the initial age clarification, a younger-player refinement, an experienced-player request and a request with an explicit age limit. The final regression suite passes 123 tests in 56.848 s. The validated hybrid extractor and historical evaluations remain unchanged. The corrective commit is ready for manual publication before the Streamlit handoff.
+
 ## Step 11 - Evaluation
 
 We will evaluate the integrated dialogue, including standalone greetings, thanks, farewells, capability questions, greetings combined with recruitment or tactical requests, and follow-up messages that preserve or refine the active search. We will also assess the relevance of recommendations, archetypes, and tactical citations.
