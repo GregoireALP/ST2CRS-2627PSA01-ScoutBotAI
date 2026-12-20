@@ -50,23 +50,29 @@ def load_extractor(catalogue, path=ADAPTER_PATH):
 
     config = verify_adapter(path)
     tokenizer = AutoTokenizer.from_pretrained(path, local_files_only=True, use_fast=True)
+    model_kwargs = {"revision": MODEL_REVISION, "cache_dir": CACHE_PATH, "use_safetensors": True}
     if torch.cuda.is_available():
         device = torch.device("cuda:0")
         use_bf16 = torch.cuda.get_device_properties(device).major >= 8 and torch.cuda.is_bf16_supported()
         compute_dtype = torch.bfloat16 if use_bf16 else torch.float16
         quantization = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
                                          bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=compute_dtype)
-        base = AutoModelForCausalLM.from_pretrained(MODEL_ID, revision=MODEL_REVISION,
-            quantization_config=quantization, dtype=compute_dtype, device_map={"": 0},
-            cache_dir=CACHE_PATH, use_safetensors=True)
-        base = prepare_model_for_kbit_training(base, use_gradient_checkpointing=False)
+        model_kwargs.update(quantization_config=quantization, dtype=compute_dtype, device_map={"": 0})
     else:
         #cpu inference needs more memory and has not been evaluated on our held-out set
         device = torch.device("cpu")
         compute_dtype = torch.float32
-        base = AutoModelForCausalLM.from_pretrained(MODEL_ID, revision=MODEL_REVISION,
-            dtype=compute_dtype, device_map={"": "cpu"}, cache_dir=CACHE_PATH, use_safetensors=True)
-    model = PeftModel.from_pretrained(base, path, is_trainable=False, autocast_adapter_dtype=True)
+        model_kwargs.update(dtype=compute_dtype, device_map={"": "cpu"})
+    #use the pinned local snapshot first; only contact the hub if it is missing
+    try:
+        base = AutoModelForCausalLM.from_pretrained(MODEL_ID, local_files_only=True, **model_kwargs)
+    except OSError:
+        base = AutoModelForCausalLM.from_pretrained(MODEL_ID, **model_kwargs)
+    if device.type == "cuda":
+        base = prepare_model_for_kbit_training(base, use_gradient_checkpointing=False)
+    #keep PEFT on the CPU placement already used to load the base model
+    adapter_kwargs = {"device_map": model_kwargs["device_map"]} if device.type == "cpu" else {}
+    model = PeftModel.from_pretrained(base, path, is_trainable=False, autocast_adapter_dtype=True, **adapter_kwargs)
     model.eval()
     return partial(extract_hybrid, model, tokenizer, config=config, catalogue=catalogue,
                    device=device, compute_dtype=compute_dtype)

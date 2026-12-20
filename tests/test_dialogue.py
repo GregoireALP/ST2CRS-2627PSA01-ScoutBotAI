@@ -2,9 +2,11 @@ import json
 import unittest
 
 from src.criteria_schema import load_catalogue
-from src.dialogue import NOT_UNDERSTOOD, OUT_OF_SCOPE, TACTICAL, NO_RESULT, INCONSISTENT, answer, new_state
+from src.dialogue import DATA_NOTES, VALUE_NOTE, NOT_UNDERSTOOD, OUT_OF_SCOPE, TACTICAL, NO_RESULT, INCONSISTENT, NO_PASSAGE, answer, new_state
 from src.extraction_pilot import SYSTEM_PROMPT
-from src.recommender import load_players
+from src.archetypes import load_archetypes
+from src.recommender import load_players, recommend_players
+from src.tactical_rag import load_cards
 
 
 class ScriptedExtractor:
@@ -27,6 +29,7 @@ class TestDialogue(unittest.TestCase):
     def setUpClass(cls):
         cls.players = load_players()
         cls.catalogue = load_catalogue()
+        cls.archetypes = load_archetypes()
 
     def run_dialogue(self, turns):
         extractor = ScriptedExtractor([output for _, output in turns])
@@ -44,7 +47,10 @@ class TestDialogue(unittest.TestCase):
             ("Plutôt moins de 23 ans", {"intent": "refine", "filters": {"max_age": 23}}),
             ("Oublie le budget", {"intent": "refine", "filters": {"max_budget_eur": None}}),
         ])
-        self.assertIn("Jumping", results[0]["reply"])
+        self.assertIn("détente", results[0]["reply"])
+        self.assertIn("Score", results[0]["reply"])
+        for result in results:
+            self.assertNotIn(VALUE_NOTE, result["reply"])
         self.assertTrue((results[1]["results"]["Age"] <= 23).all())
         self.assertTrue((results[1]["results"]["market_value_ref_eur"] <= 35000000).all())
         self.assertEqual(state["search"].filters.max_age, 23)
@@ -61,12 +67,12 @@ class TestDialogue(unittest.TestCase):
         self.assertIn("Manchester City", results[0]["reply"])
         self.assertIn("Real Betis", results[0]["reply"])
         self.assertIn("similarité", results[1]["reply"])
+        self.assertNotIn(VALUE_NOTE, results[1]["reply"])
         self.assertNotIn("Rodri", results[1]["results"]["Name"].tolist()[:1])
-        #the second prompt follows the training format: system, user, json with the visible question, user
-        second_prompt = extractor.prompts[1]
-        self.assertEqual([message["role"] for message in second_prompt], ["system", "user", "assistant", "user"])
-        self.assertEqual(second_prompt[0]["content"], SYSTEM_PROMPT)
-        self.assertIn("\nRelance visible : ", second_prompt[2]["content"])
+        #the exact club answer is resolved without a second generation
+        self.assertEqual(len(extractor.prompts), 1)
+        self.assertEqual(extractor.prompts[0][0]["content"], SYSTEM_PROMPT)
+        self.assertIn("\nRelance visible : ", state["messages"][1]["content"])
 
     def test_search_state_is_kept_after_a_clarification(self):
         results, state, _ = self.run_dialogue([
@@ -101,14 +107,246 @@ class TestDialogue(unittest.TestCase):
         self.assertIsNone(state["search"].filters.max_age)
 
     def test_invalid_json_other_intents_and_empty_result(self):
-        results, state, _ = self.run_dialogue([
-            ("???", "```json pas du json```"),
-            ("Quel temps fait-il ?", {"intent": "out_of_scope"}),
-            ("Comment jouer en 4-3-3 ?", {"intent": "tactical_advice"}),
-            ("Un gardien de 18 ans", {"intent": "recommend", "filters": {"position": "GK", "max_age": 18}}),
-        ])
+        state = new_state()
+        extract = ScriptedExtractor(["```json pas du json```", {"intent": "out_of_scope"},
+                                    {"intent": "recommend", "filters": {"position": "GK", "max_age": 18}}])
+        results = [answer(message, state, extract, self.players, self.catalogue) for message in
+                   ["???", "Quel temps fait-il ?", "Comment jouer en 4-3-3 ?", "Un gardien de 18 ans"]]
         self.assertEqual([result["reply"] for result in results], [NOT_UNDERSTOOD, OUT_OF_SCOPE, TACTICAL, NO_RESULT])
-        self.assertEqual(len(state["messages"]), 8)
+        self.assertEqual(len(state["history"]), 8)
+        self.assertEqual(len(state["messages"]), 2)
+
+    def test_complete_recruitment_conversation(self):
+        state = new_state()
+        extract = ScriptedExtractor([
+            {"intent": "recommend", "filters": {"max_budget_eur": 15000000}, "clarify": "filters.position"},
+            {"intent": "refine", "filters": {"position": "CDM", "max_age": 24}},
+            {"intent": "refine", "filters": {"max_budget_eur": 20000000}, "preferences": {"foot": "Left"}},
+            {"intent": "recommend", "filters": {"position": "GK", "max_age": 30}},
+        ])
+        card = next(card for card in load_cards() if card["id"] == "T22")
+        calls = []
+
+        def retrieve(query):
+            calls.append(query)
+            return [{**card, "passage": card["text"], "similarity": .9}]
+
+        def turn(message):
+            return answer(message, state, extract, self.players, self.catalogue,
+                          archetypes=self.archetypes, retrieve=retrieve)
+
+        self.assertIn("Bonjour", turn("slt !")["reply"])
+        first = turn("Salut, je cherche un milieu, 15 millions maxi.")
+        self.assertEqual(first["clarify"], "filters.position")
+        turn("Merci !")
+        second = turn("Plutôt une sentinelle de moins de 25 ans.")
+        #the frozen catalogue has no CDM under 25 below this budget
+        self.assertEqual(second["player_ids"], [])
+        self.assertEqual(second["reply"], NO_RESULT)
+        self.assertEqual(state["search"].filters.max_budget_eur, 15000000)
+        self.assertTrue((second["results"]["Age"] <= 24).all())
+        refined = turn("Finalement je préfère un gaucher et je peux monter à 20 millions.")
+        self.assertEqual(state["search"].filters.position, "CDM")
+        self.assertEqual(state["search"].filters.max_age, 24)
+        self.assertEqual(state["search"].preferences.foot, "Left")
+        self.assertEqual(state["search"].filters.max_budget_eur, 20000000)
+        expected = recommend_players(state["search"], self.players)
+        self.assertEqual(refined["player_ids"], expected["player_id"].tolist())
+        self.assertEqual(refined["results"]["score"].tolist(), expected["score"].tolist())
+        self.assertEqual(set(refined["archetypes"]), set(refined["player_ids"]))
+        self.assertEqual(refined["radar"]["player_id"].tolist(), refined["player_ids"])
+        advice = turn("Lequel serait le plus adapté à un pressing haut ?")
+        self.assertEqual(advice["sources"][0]["id"], "T22")
+        self.assertEqual(advice["sources"][0]["url"], card["url"])
+        self.assertEqual(advice["sources"][0]["source"], card["source"])
+        self.assertNotIn(card["url"], advice["reply"])
+        self.assertIn(card["text"], advice["reply"])
+        self.assertIn("endurance", advice["reply"])
+        self.assertNotIn("relecture humaine", advice["reply"])
+        self.assertEqual(advice["player_ids"], refined["player_ids"])
+        comparison = turn("Compare les deux premiers.")
+        self.assertEqual(comparison["player_ids"], refined["player_ids"][:2])
+        self.assertEqual(len(comparison["results"].columns), 2)
+        self.assertNotIn(VALUE_NOTE, comparison["reply"])
+        turn("Merci, à bientôt !")
+        self.assertEqual(state["last_ids"], refined["player_ids"])
+        new = turn("Nouvelle recherche : un gardien de 30 ans maximum.")
+        self.assertTrue(new["player_ids"])
+        self.assertIsNone(state["search"].filters.max_budget_eur)
+        self.assertIsNone(state["search"].preferences.foot)
+        self.assertEqual(len(calls), 1)
+
+    def test_unknown_value_and_tactical_coverage(self):
+        state = new_state()
+        extract = ScriptedExtractor([{"intent": "recommend", "filters": {"club": "Al Ain FC", "max_budget_eur": 0}}])
+        #use the real club of the only player without a valuation
+        unknown = self.players[self.players["market_value_ref_eur"].isna()].iloc[0]
+        extract.outputs[0]["filters"]["club"] = unknown["Team"]
+        result = answer("Un joueur de ce club, budget zéro", state, extract, self.players, self.catalogue)
+        self.assertIn(int(unknown["player_id"]), result["player_ids"])
+        self.assertIn("budget non vérifiable", result["reply"])
+        card = next(card for card in load_cards() if card["id"] == "T14")
+        result = answer("Comment organiser un pressing haut ?", state, extract, self.players, self.catalogue,
+                        retrieve=lambda query: [{**card, "passage": card["text"]}])
+        self.assertEqual(result["reply"], NO_PASSAGE)
+        self.assertEqual(result["sources"], [])
+
+    def test_extraction_error_and_invalid_input(self):
+        state = new_state()
+
+        def failing_extract(messages):
+            raise RuntimeError("model error")
+
+        result = answer("Un joueur rapide", state, failing_extract, self.players, self.catalogue)
+        self.assertIn("indisponible", result["reply"])
+        self.assertIsNone(state["search"])
+        self.assertIsNone(answer(None, state, failing_extract, self.players, self.catalogue)["request"])
+
+    def test_short_budget_answer_and_reset_pending(self):
+        state = new_state()
+        extract = ScriptedExtractor([
+            {"intent": "recommend", "filters": {"position": "RB", "max_age": 28}, "clarify": "filters.max_budget_eur"},
+            {"intent": "similar", "filters": {"max_budget_eur": 30000000}, "clarify": "players"},
+            {"intent": "recommend", "filters": {"position": "ST"}},
+        ])
+        first = answer("Un arrière droit de 28 ans maximum, budget pas encore décidé", state, extract, self.players, self.catalogue)
+        self.assertEqual(first["clarify"], "filters.max_budget_eur")
+        answer("35", state, extract, self.players, self.catalogue)
+        result = answer("35 millions", state, extract, self.players, self.catalogue)
+        self.assertEqual(state["search"].filters.position, "RB")
+        self.assertEqual(state["search"].filters.max_age, 28)
+        self.assertEqual(state["search"].filters.max_budget_eur, 35000000)
+        self.assertTrue((result["results"]["market_value_ref_eur"].dropna() <= 35000000).all())
+        self.assertEqual(len(extract.prompts), 1)
+        answer("Un profil similaire, référence à déterminer, 30 millions maximum", state, extract, self.players, self.catalogue)
+        self.assertEqual(state["pending"].intent, "similar")
+        answer("Nouvelle recherche : un avant-centre", state, extract, self.players, self.catalogue)
+        self.assertEqual(state["search"].filters.position, "ST")
+        self.assertIsNone(state["search"].filters.max_budget_eur)
+        self.assertIsNone(state["pending"])
+
+    def test_mixed_request_with_real_retrieval(self):
+        from src.tactical_rag import retrieve
+
+        state = new_state()
+        extract = ScriptedExtractor([{"intent": "recommend", "filters": {"position": "ST", "max_age": 26}}])
+        result = answer("Un avant-centre de 26 ans maximum et comment utiliser un faux neuf ?", state, extract,
+                        self.players, self.catalogue, archetypes=self.archetypes, retrieve=retrieve)
+        self.assertTrue(result["player_ids"])
+        self.assertIn("T14", [source["id"] for source in result["sources"]])
+        self.assertTrue(all(source["url"] not in result["reply"] for source in result["sources"]))
+        self.assertNotIn(VALUE_NOTE, result["reply"])
+        self.assertIn("comment utiliser", state["history"][0]["content"])
+        self.assertNotIn("comment utiliser", extract.prompts[0][-1]["content"])
+
+    def test_strict_foot_and_contextual_catalogue_values(self):
+        state = new_state()
+        extract = ScriptedExtractor([{"intent": "recommend", "filters": {"position": "CM"},
+                                      "preferences": {"foot": "Left", "attributes": ["Stamina"]}}])
+        result = answer("Je cherche un milieu central obligatoirement gaucher, je préfère endurant", state,
+                        extract, self.players, self.catalogue)
+        self.assertTrue(result["player_ids"])
+        self.assertTrue(result["results"]["Preferred foot"].eq("Left").all())
+        self.assertEqual(state["search"].filters.foot, "Left")
+        self.assertIsNone(state["search"].preferences.foot)
+        selected = answer("Lequel est le plus jeune ?", state, extract, self.players, self.catalogue)
+        youngest = result["results"].sort_values("Age").iloc[0]
+        self.assertIn(youngest["Name"], selected["reply"])
+        self.assertNotIn(VALUE_NOTE, selected["reply"])
+        self.assertEqual(selected["player_ids"], result["player_ids"])
+        self.assertEqual(len(extract.prompts), 1)
+
+    def test_defence_a_trois_after_comparison_with_real_rag(self):
+        from src.tactical_rag import retrieve
+
+        state = new_state()
+        extract = ScriptedExtractor([{"intent": "recommend", "filters": {"position": "CB", "max_budget_eur": 40000000}}])
+        retrieval_calls = []
+
+        def traced_retrieve(query):
+            retrieval_calls.append(query)
+            return retrieve(query)
+
+        first = answer("Je cherche un défenseur central à 40 millions maximum", state, extract,
+                       self.players, self.catalogue, archetypes=self.archetypes, retrieve=traced_retrieve)
+        self.assertNotIn("Profil GMM", first["reply"])
+        comparison = answer("Compare le deuxième et le premier", state, extract, self.players, self.catalogue,
+                            archetypes=self.archetypes, retrieve=traced_retrieve)
+        result = answer("Comment utiliser le premier dans une défense à trois ?", state, extract,
+                        self.players, self.catalogue, archetypes=self.archetypes, retrieve=traced_retrieve)
+        selected = comparison["player_ids"][0]
+        self.assertEqual(result["player_ids"], [selected])
+        self.assertEqual(selected, first["player_ids"][1])
+        self.assertTrue({"T19", "T20"}.issubset({source["id"] for source in result["sources"]}))
+        self.assertIn(self.players.loc[self.players["player_id"].eq(selected), "Name"].iloc[0], result["reply"])
+        self.assertTrue(all(source["url"] not in result["reply"] for source in result["sources"]))
+        self.assertNotIn("relecture humaine", result["reply"])
+        for wording, card in [("Et plus précisément dans un 3-5-2 ?", "T19"), ("3-4-3", "T20"),
+                              ("Je préfère le 3-5-2", "T19"), ("Peux-tu préciser dans un 3-4-3 ?", "T20"),
+                              ("Comment l'utiliser en 3-5-2 ?", "T19")]:
+            follow_up = answer(wording, state, extract, self.players, self.catalogue,
+                               archetypes=self.archetypes, retrieve=traced_retrieve)
+            self.assertEqual(follow_up["player_ids"], [selected])
+            self.assertEqual([source["id"] for source in follow_up["sources"]], [card])
+        self.assertEqual(len(retrieval_calls), 1)
+        self.assertEqual(len(extract.prompts), 1)
+        self.assertEqual(state["search"].filters.max_budget_eur, 40000000)
+
+    def test_tactical_clarification_keeps_evidence_and_player(self):
+        state = new_state()
+        extract = ScriptedExtractor([{"intent": "compare", "players": [{"name": "Hiroki Ito"}, {"name": "William Saliba"}]}])
+        cards = {card["id"]: {**card, "passage": card["text"]} for card in load_cards()}
+        calls = []
+
+        def retrieve(query):
+            calls.append(query)
+            if "défense à trois" in query:
+                return [cards["T19"], cards["T20"]]
+            if "bloc bas" in query.lower():
+                return [cards["T24"]]
+            return [cards["T22"]]
+
+        def turn(message):
+            return answer(message, state, extract, self.players, self.catalogue,
+                          archetypes=self.archetypes, retrieve=retrieve)
+
+        compared = turn("Compare Hiroki Ito et William Saliba")
+        first_id, second_id = compared["player_ids"]
+        turn("Comment utiliser le premier dans une défense à trois ?")
+        precise = turn("Et plus précisément dans un 3-5-2 ?")
+        self.assertEqual(precise["player_ids"], [first_id])
+        self.assertEqual([source["id"] for source in precise["sources"]], ["T19"])
+        self.assertIn("central axial gauche", precise["reply"])
+        self.assertIn("passes longues 80/100", precise["reply"])
+        self.assertIn("piste à confirmer", precise["reply"])
+        self.assertEqual(precise["sources"][0]["url"], cards["T19"]["url"])
+        self.assertNotIn(cards["T19"]["url"], precise["reply"])
+        self.assertEqual(len(calls), 1)
+        changed = turn("Et comment utiliser le deuxième dans une défense à trois ?")
+        self.assertEqual(changed["player_ids"], [second_id])
+        self.assertIn("central axial droit", changed["reply"])
+        self.assertEqual(len(calls), 2)
+        #a new tactical topic triggers retrieval; subsequent short selection reuses that card
+        block = turn("Et pour le bloc bas ?")
+        self.assertEqual(block["player_ids"], [second_id])
+        self.assertEqual([source["id"] for source in block["sources"]], ["T24"])
+        self.assertNotIn("Ces fiches donnent des repères tactiques", block["reply"])
+        self.assertEqual(len(calls), 3)
+        block_again = turn("Et plus précisément sur le bloc bas ?")
+        self.assertEqual(block_again["player_ids"], [second_id])
+        self.assertEqual([source["id"] for source in block_again["sources"]], ["T24"])
+        self.assertEqual(len(calls), 3)
+        independent = turn("Comment fonctionne le pressing haut ?")
+        self.assertEqual(independent["player_ids"], [])
+        self.assertEqual([source["id"] for source in independent["sources"]], ["T22"])
+        self.assertEqual(len(calls), 4)
+        self.assertEqual(len(extract.prompts), 1)
+
+    def test_permanent_data_notes_for_interface(self):
+        self.assertIn(VALUE_NOTE, DATA_NOTES)
+        self.assertIn("27 septembre 2024", " ".join(DATA_NOTES))
+        self.assertIn("évaluations de scouting", " ".join(DATA_NOTES))
+        self.assertIn("application réelle", " ".join(DATA_NOTES))
 
 
 if __name__ == "__main__":

@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import Mock
 
 from src.evaluate_tactical_rag import load_questions, TEST_QUESTIONS_PATH, diagnose_losses
 from src.tactical_rag import load_cards, load_search_terms, build_index, load_model, retrieve
@@ -87,3 +88,17 @@ class TestTacticalRetrieval(unittest.TestCase):
         self.assertTrue({p["id"] for p in reranked} <= {p["id"] for p in candidates})
         with self.assertRaises(ValueError):
             retrieve(query, top_k=3, candidate_k=2, model=self.model, collection=self.collection)
+
+    def test_retry_abnormal_empty_index_response(self):
+        collection = Mock(wraps=self.collection)
+        collection.metadata = self.collection.metadata
+
+        def query(**kwargs):
+            if collection.query.call_count == 1:
+                return {"ids": [[]]}
+            return self.collection.query(**kwargs)
+
+        collection.query.side_effect = query
+        result = retrieve("Comment utiliser un faux neuf ?", model=self.model, collection=collection)
+        self.assertIn("T14", [passage["id"] for passage in result])
+        self.assertEqual(collection.query.call_count, 2)

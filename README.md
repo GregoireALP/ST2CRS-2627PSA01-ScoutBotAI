@@ -2,7 +2,7 @@
 
 We are Anaëlle Pollart and Grégoire, two Master 2 Data & AI students at EFREI. We are building a football recruitment assistant for our Chatbots & Recommender Systems project.
 
-Our intended flow is coach request → structured criteria → player search and tactical explanation. We have completed the player database, the Pydantic contract, a first technical QLoRA trial, the frozen extraction dataset, the recommendation engine, a first dialogue loop with template answers and our GMM player archetypes. The final extraction fine-tuning and its evaluation are complete; we have implemented and evaluated the local tactical retrieval module, and the connection of the local generative model and interface remain planned. We work by relay, without permanent ownership of modules.
+Our flow is coach request → structured criteria → player search and tactical explanation. We have completed the player database, the Pydantic contract, the frozen extraction dataset, the final hybrid extractor, the recommendation engine, GMM player archetypes and tactical retrieval. We connect these modules in a local multi-turn chatbot with French template answers. We work by relay, without permanent ownership of modules. The Streamlit interface and final human evaluation remain planned.
 
 ### Final extraction training results
 
@@ -104,28 +104,80 @@ After pulling `main`, use the project venv. If GPU PyTorch is not already instal
 .\venv\Scripts\python.exe -m unittest discover -s tests -q
 ```
 
-The loader verifies the adapter and configuration fingerprints, downloads only the pinned public base model into `models/hf/` on first use, loads the evaluated fast tokenizer locally and returns the callback accepted by our existing dialogue loop. Once the base is cached, inference can run offline. On CUDA we use the evaluated NF4 loading and precision selection; CPU uses a full-precision base and requires more memory. The CPU path and the complete loader on Grégoire's hardware still require an inference check; the evaluated candidate itself ran on Colab T4 in FP16. We verified identical token IDs for the 150 prompts against the original tokenizer and did not install GPU dependencies on Anaëlle's CPU machine.
+The loader verifies the adapter and configuration fingerprints, downloads the pinned public base model into `models/hf/` on first use, loads the evaluated fast tokenizer locally and returns the callback accepted by our dialogue loop. Once the base is cached, inference can run offline. On CUDA we use the evaluated NF4 loading and precision selection; CPU uses a full-precision base and requires more memory. We verified real CPU inference on Anaëlle's machine (32 GB RAM, around 11.6 GiB free before loading, PyTorch 2.16.0+cpu). The base weights occupy about 3.09 GB on disk. The first download and load took 131.81 s. Three individual requests took 39.04, 34.39 and 37.79 s. The third request required clarification about the goalkeeper's kicking quality. GPU loader validation on Grégoire's machine and the final conversation evaluation remain necessary. We verified identical token IDs for the 150 prompts against the original tokenizer.
 
 ```python
 from src.criteria_schema import load_catalogue
 from src.dialogue import answer, new_state
 from src.extraction_model import load_extractor
 from src.recommender import load_players
+from src.archetypes import load_archetypes
+from src.tactical_rag import retrieve
 
 catalogue = load_catalogue()
 players = load_players()
+archetypes = load_archetypes()
 extract = load_extractor(catalogue)
 state = new_state()
 
-result = answer("Je cherche un gardien de moins de 27 ans.", state, extract, players, catalogue)
+result = answer("Je cherche un gardien de moins de 27 ans.", state, extract, players, catalogue,
+                archetypes=archetypes, retrieve=retrieve)
 print(result["reply"])
 ```
 
 Load the model and catalogue once per application and keep a separate conversational `state` per coach. The callback applies `v2_few_shot` and uses one greedy generation with hybrid postprocessing. Keep the existing Pydantic and catalogue checks in `dialogue.answer`, including clarification and `update_search` before ranking. Do not call the legacy `extract_message` or legacy JSON retry for the final model. The JSON contract and recommendation scoring remain shared and stable.
 
-For the integration step, load the archetype table once with `load_archetypes()` and enrich the returned player rows with `get_archetypes(player_id, archetypes)` from `src/archetypes.py`, keeping the current ranking and treating profile probabilities as descriptive. Use `src.criteria_schema.tactical_query(request, original_message)` for tactical questions and the original recruitment context for tactical enrichment; `src.tactical_rag.retrieve(query, top_k=3)` supplies passages, metadata and source links. Reuse the loaded tactical models and index across turns. Use the original coach text when a tactical role is omitted, and explain roles with retrieved evidence. The `tactical_role` field alone does not affect the current ranking. When a name is ambiguous (for example Rodri), rely on the catalogue clarification and ask the club before proceeding. When a strict value cannot be extracted safely, preserve the clarification instead of searching with a broader constraint.
+### Run the chatbot in a terminal (step 9)
 
-The remaining dialogue tasks include greetings, thanks, farewells, capability questions, mixed requests, contextual follow-ups and clarification of genuinely ambiguous or unsupported requests. A greeting accompanying recruitment must preserve the recruitment intent. The existing dialogue has a tactical placeholder; the full RAG and GMM connection and conversational evaluation belong to steps 9 and 11. No further training or extraction optimization is planned.
+After installing the inference requirements from the previous section, run the following command at the repository root in the project venv.
+
+```powershell
+.\venv\Scripts\python.exe -B -X utf8 -m src.dialogue
+```
+
+Type French coach requests and enter `/quit` to exit. The terminal checks the pinned local snapshots first and prepares Qwen, the tactical index and both tactical models at startup, before the conversation. The first run downloads missing resources; later runs reuse the caches. CPU generation takes tens of seconds per model call on our test machine. After the resources have been downloaded, set `$env:HF_HUB_OFFLINE='1'` and `$env:TRANSFORMERS_OFFLINE='1'` to run offline. For GPU inference, install the CUDA-compatible PyTorch build for the machine in the same project venv. On Windows, the terminal temporarily aligns the native console output code page with Python's UTF-8 mode during resource loading, then restores it. This addresses the decoding error caused by the bitsandbytes hardware probe in a French OEM-encoded console.
+
+We keep two histories in `new_state()`. `history` records the visible coach and ScoutBot messages. `messages` records the structured extraction context, with the last six pairs and the active search supplied to the model. The active Pydantic request, unfinished request and missing field allow us to complete clarifications, keep existing criteria during refinements, and preserve the search through thanks or tactical advice. An explicit new search clears the search context. We store the displayed player IDs in order, so the coach can compare the first two or ask about a previously suggested player. The regular expressions for everyday messages draw on TP1; the learned extractor handles recruitment language, with the same validated hybrid configuration. We continue to use percentile ranking and cosine similarity inspired by TP5 and TP6.
+
+We display the ranking score, useful EA FC ratings, PlayStyles, foot and alternative positions. We describe informative profile tendencies in football vocabulary and group repeated archetypes; single-component groups add no distinction to a player description. The 60% threshold is only a way to word a dominant tendency; probabilities and percentiles remain available in the returned data. We preserve the recommender scores. A missing market value is marked as an unverified budget. Similarity uses the established standardized ratings; it only uses preferred foot to break ties and cannot reweight other preferences. Tactical advice uses the original message and context, the frozen V2 retrieval configuration, and the existing search vocabulary to check whether a retrieved card explicitly covers the topic. For a question about a back three, we recognize both the 3-5-2 and 3-4-3, insert the referenced player's actual position and informative profile into the query, and ask which formation the coach intends when necessary. We retain the referenced player and the previously retrieved passages (`tactical_ids` and `tactical_sources`) through clarifications. A short explicit selection of an already supported topic reuses its card and original retrieval metadata. New topics and substantive questions use retrieval, with the player context and a complete query for short selections; an independent search or another comparison clears the previous tactical exchange. We include the retrieved passage in the reply and supply its reference and URL in the `sources` data. We ask for more detail when evidence is insufficient. This conservative rule may miss paraphrases. For some covered principles we show the relevant catalogue ratings as indicative qualities, including endurance and reactions for pressing. For a central defender in a back three, we use the recorded preferred foot to suggest a side to try and show passing and defensive awareness ratings as scouting reference points. These are conditional suggestions based on the catalogue and tactical cards; we do not infer actual match performance from these ratings. Human review of the tactical cards remains pending and is recorded in their metadata.
+
+The result dictionary contains `reply`, `request` (Pydantic), `results` (ranked or comparison DataFrame), `clarify`, `player_ids`, `player_details` (original catalogue rows), `radar` (EA FC summary and goalkeeper ratings), `archetypes` (probability DataFrames indexed by ID) and `sources` (retrieved passages). Streamlit can store `state` per session and reuse the resources and the `answer` call shown above. The RAG uses cached models and index, loaded lazily when called through the Python API and prepared at startup by the terminal. Tests use an injected extractor and retrieval callback; this allows us to test the dialogue without downloading Qwen. The real CPU checks are separate from the independent evaluation planned for step 11.
+
+### Display replies in Streamlit (step 10)
+
+`reply` is ready to display as French Markdown. We keep the general data limitations in `DATA_NOTES` from `src.dialogue` for permanent display in a sidebar. Market values are Transfermarkt estimates at 27 September 2024, EA FC ratings are scouting assessments, and tactical cards provide general guidance. Missing values and specific tactical hypotheses still have an appropriate warning in the reply.
+
+For the future interface, render the reply as provided and use the source dictionaries directly. Each source contains `id`, `title`, `source`, `url`, `passage`, retrieval scores and review metadata. Source references are returned separately from the reply text, including for a clarification that reuses a previous card. Store the reply and its sources together in the visible UI history after each coach submission, as `state["history"]` stores visible text messages. This preserves the sources of each assistant turn when Streamlit reruns.
+
+```python
+import streamlit as st
+from src.dialogue import DATA_NOTES
+
+#sidebar shown throughout the conversation
+with st.sidebar.expander("À propos des données", expanded=True):
+    for note in DATA_NOTES:
+        st.write(note)
+
+#after answer() returns for a new coach message, store the assistant turn once
+message = {"role": "assistant", "content": result["reply"], "sources": result["sources"]}
+st.session_state.setdefault("chat_history", []).append(message)
+
+#render the stored assistant message
+with st.chat_message("assistant"):
+    st.markdown(message["content"])
+    if message["sources"]:
+        with st.expander("Sources"):
+            for source in message["sources"]:
+                st.markdown(f"- [{source['title']} — {source['source']}]({source['url']})")
+```
+
+We ran the following conversation with the actual Qwen V2 adapter, real catalogue, GMM and tactical retrieval on CPU. The first request asked for a midfielder and led to a position clarification (29.19 s). The second specified CDM, under 25 and at most €15m (39.93 s): our frozen catalogue has no matching player. The third increased the budget to €20m and expressed a left-foot preference (39.85 s). We retained the age and position constraints and returned five candidates, with Matt O'Riley and Angelo Stiller first. The coach then asked who fits a high press; we retrieved T22 (FIFA Training Centre), showed their endurance and reactions ratings and explained that the mean of these two ratings favours Maxence Caqueret on these individual proxies (5.19 s including tactical resource loading). The comparison of the first two took 0.07 s, and thanks/farewell took under 0.01 s. This check illustrates the actual data coverage and conversational integration; it is a technical scenario rather than an independent quality estimate.
+
+A second real CPU conversation requested a player similar to Rodri within €45m (34.36 s). The dialogue asked whether the coach meant the Manchester City or Real Betis player. The short answer specifying Manchester City completed the search (40.20 s), retained the €45m limit and returned five similar profiles, led by Sergej Milinković-Savić and Leon Goretzka. Comparison by ordinal took 0.10 s. A standalone question about a low block retrieved T24 and its Coaches' Voice source (5.17 s including tactical resource loading), while keeping the similarity search active. After Anaëlle's terminal review, we repeated the same initial request with the real local model (29.503 s). The exact club answer now uses the catalogue and Pydantic directly, taking 0.156 s (previously 40.20 s) with identical five player IDs and similarity scores. Clear isolated budget, age, foot, club or league clarification answers can also bypass generation; more complex messages still use the validated hybrid extractor. The ordinal comparison took 0.142 s and the contextual back-three question returned T19 and T20 with sources in 0.612 s after preloading. We measured a cached Qwen load of 25.945 s and tactical resource preparation of 8.556 s in this run; loading times vary, and preloading shifts tactical startup cost before the conversation. Each tactical resource had one cache miss and was reused. These checks complement the historical module evaluations; our final independent human evaluation remains planned for step 11.
+
+During Anaëlle's final review, she found that a specific 3-5-2 follow-up sometimes failed despite the preceding answer including the corresponding card. We reproduced this with Hiroki Ito: the first search returned T19 and T20, but the short follow-up returned T20, T03 and T02. We now reuse the already supported topic when the coach explicitly selects it. A real CPU conversation compared Hiroki Ito and William Saliba, selected Ito for a back-three question (T19 and T20, 1.462 s), then selected 3-5-2 (T19, 0.085 s), 3-4-3 (T20, 0.067 s) and 3-5-2 again (T19, 0.063 s). Each clarification kept Ito's ID and used its previous card without another inference or retrieval call. A new low-block question retrieved T24 in 0.448 s, and a short clarification reused T24 in 0.097 s. Ito's recorded left foot, short passing 77/100, long passing 80/100 and defensive awareness 83/100 support the conditional suggestion to try him on the left of the back three. We also explicitly keep the PEFT adapter on the existing CPU device map during CPU loading, after observing an automatic redispatch failure when memory was limited. Model weights, FP32 CPU precision, prompt and GPU loading configuration remain the same.
+
+Our latest local regression suite ran 120 tests successfully in 34.020 s after the presentation-only changes, following 119 passing tests after the tactical continuity correction, 118 after the first refinements and 116 after the initial integration. The suite covers the frozen previous modules, conversation history, clarification and refinement, unknown values, player references, recommendation scores and archetype data, invalid input, mixed requests and real tactical retrieval. It checks the player selected after comparison, several formation clarifications, a new tactical topic, a different player, source URLs in the returned metadata and their absence from the reply, permanent data notes, and a single retry of an abnormal empty response from an otherwise populated Chroma index. The retry uses the same query vector and retrieval settings. `pip check` reported no broken requirements. We also verified the terminal entry point with the real cached model in an offline Windows console initially using code page 850, a greeting and `/quit`. Both resource loaders completed without the decoding error; the initial code page was restored and the process exited with code 0. Anaëlle subsequently confirmed the encoding correction and the final conversational tests on her terminal. The terminal and Python API are available for step 10 after publication and her approval.
 
 ## Setup and checks
 
@@ -330,7 +382,7 @@ Our five-field contract in src/criteria_schema.py is authoritative:
 | players | Spoken player references, later resolved to catalogue player_id values |
 | clarify | A missing or ambiguous supported field |
 
-Pydantic v2 rejects wrong types and unknown fields. During refinement, an omitted field is retained, a value replaces it and explicit null removes it. We check contradictions after merging. Unknown or ambiguous names need clarification; we never choose an identity arbitrarily. Tactical roles are context only, without an implemented ranking benefit. The recommender and dialogue loop are implemented. Integration of the GMM into tactical explanations is planned.
+Pydantic v2 rejects wrong types and unknown fields. During refinement, an omitted field is retained, a value replaces it and explicit null removes it. We check contradictions after merging. Unknown or ambiguous names need clarification; we never choose an identity arbitrarily. Tactical roles and GMM profiles enrich the dialogue explanations. The recommendation score uses the previously defined criteria and weights.
 
 ## Player archetypes
 
@@ -400,6 +452,6 @@ All responses remained identical. We validated the technical training/save/reloa
 
 ## Handoff
 
-Step 4 is complete. Step 5 is complete: two QLoRA versions and the final V2 hybrid method have been evaluated. Anaelle approved the held-out results; the final adapter and loader are ready for integration and dialogue-level evaluation. The recommendation engine and the dialogue loop are implemented and tested with handwritten criteria. The technical pilot is archived locally, with its published report preserved. The four final notebooks contain their useful execution outputs. The detailed status, the decisions to confirm and the next steps are kept in PROJECT_CONTEXT.md, section 14.
+Steps 4 and 5 are complete. Anaëlle approved the held-out V2 hybrid results. Step 9 connects the final extractor, recommender, GMM and RAG to the dialogue and terminal entry point, with technical tests and real CPU generation checks. Streamlit and the independent dialogue-level evaluation are the next planned steps, after review of the integration. The technical pilot is archived locally, with its published report preserved. The four final notebooks contain their useful execution outputs. Further status and the handoff are kept in PROJECT_CONTEXT.md, section 14.
 
 We keep the official guidelines and course notebooks locally as references. The academic AI-generation protocol was confirmed by Anaëlle. We document assistance openly and keep provenance rather than claiming exclusive manual authorship.

@@ -17,6 +17,7 @@ MIN_SIMILARITY = 0.80
 LEXICAL_WEIGHT = 0.35
 RERANKER_NAME = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
 RERANKER_REVISION = "1427fd652930e4ba29e8149678df786c240d8825"
+EMBEDDINGS_PATH = ROOT / "models/embeddings"
 
 POSITION_LABELS = {
     "GK": "gardien de but", "CB": "defenseur central",
@@ -68,12 +69,30 @@ def search_text(card, terms):
     return metadata + ". " + card["text"]
 
 
+def cached_snapshot(model_name, revision):
+    """Find the existing pinned snapshot without making a network request."""
+    from huggingface_hub import snapshot_download
+    from huggingface_hub.errors import LocalEntryNotFoundError
+
+    try:
+        return snapshot_download(model_name, revision=revision, cache_dir=EMBEDDINGS_PATH,
+                                 local_files_only=True)
+    except LocalEntryNotFoundError:
+        return None
+
+
 @lru_cache(maxsize=1)
 def load_model(model_name=MODEL_NAME, revision=MODEL_REVISION):
     from sentence_transformers import SentenceTransformer
 
+    path = cached_snapshot(model_name, revision)
+    if path and (Path(path) / "modules.json").is_file():
+        try:
+            return SentenceTransformer(path, device="cpu", local_files_only=True)
+        except OSError:
+            pass
     return SentenceTransformer(model_name, revision=revision, device="cpu",
-                               cache_folder=str(ROOT / "models/embeddings"))
+                               cache_folder=str(EMBEDDINGS_PATH))
 
 
 @lru_cache(maxsize=1)
@@ -81,9 +100,15 @@ def load_reranker():
     from sentence_transformers import CrossEncoder
     from torch import nn
 
-    return CrossEncoder(RERANKER_NAME, revision=RERANKER_REVISION, device="cpu",
-                        cache_folder=str(ROOT / "models/embeddings"), max_length=256,
-                        activation_fn=nn.Identity())
+    path = cached_snapshot(RERANKER_NAME, RERANKER_REVISION)
+    options = {"device": "cpu", "max_length": 256, "activation_fn": nn.Identity()}
+    if path:
+        try:
+            return CrossEncoder(path, local_files_only=True, **options)
+        except OSError:
+            pass
+    return CrossEncoder(RERANKER_NAME, revision=RERANKER_REVISION,
+                        cache_folder=str(EMBEDDINGS_PATH), **options)
 
 
 def build_index(model, cards, client, model_name=MODEL_NAME, revision=MODEL_REVISION,
@@ -149,13 +174,19 @@ def retrieve(query, top_k=3, min_similarity=MIN_SIMILARITY, *,
         collection = load_index()
     if model is None:
         model = load_model(collection.metadata["model"], collection.metadata["revision"])
-    if collection.count() == 0:
+    count = collection.count()
+    if count == 0:
         return []
     query_input = "query: " + query if collection.metadata["model"] == MODEL_NAME else query
     embedding = model.encode([query_input], normalize_embeddings=True)
-    results = collection.query(query_embeddings=embedding.tolist(),
-                               n_results=collection.count(),
-                               include=["documents", "metadatas", "distances"])
+    query_args = {"query_embeddings": embedding.tolist(), "n_results": count,
+                  "include": ["documents", "metadatas", "distances"]}
+    results = collection.query(**query_args)
+    if not results["ids"][0]:
+        #retry an abnormal empty response once with the same vector and settings
+        results = collection.query(**query_args)
+        if not results["ids"][0]:
+            raise RuntimeError("The tactical index returned no candidates despite containing passages.")
     passages = []
     documents = results["documents"][0]
     metadata = results["metadatas"][0]
