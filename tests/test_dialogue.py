@@ -57,6 +57,33 @@ class TestDialogue(unittest.TestCase):
         self.assertIsNone(state["search"].filters.max_budget_eur)
         self.assertEqual(state["search"].preferences.attributes, ["Jumping"])
 
+    def test_unrecognized_preference_does_not_repeat_the_question(self):
+        first = {"intent": "recommend", "filters": {"position": "ST", "max_age": 24}, "clarify": "preferences.attributes"}
+        for second in ({"intent": "refine"}, {"intent": "refine", "clarify": "preferences.attributes"},
+                       {"intent": "out_of_scope"}):
+            results, state, _ = self.run_dialogue([
+                ("Je cherche un bon attaquant de moins de 25 ans pour un 4-3-3", first),
+                ("Sprint et tir", second),
+            ])
+            self.assertEqual(results[0]["clarify"], "preferences.attributes")
+            self.assertIn("Par exemple", results[0]["reply"])
+            #the second answer runs the search with the other criteria instead of asking again
+            self.assertIsNone(results[1]["clarify"])
+            self.assertIn("Je n'ai pas reconnu cette préférence", results[1]["reply"])
+            self.assertEqual(len(results[1]["results"]), 5)
+            self.assertTrue((results[1]["results"]["Age"] <= 24).all())
+            self.assertIsNone(state["pending_field"])
+            self.assertIsNone(state["search"].preferences.attributes)
+
+    def test_recognized_preference_answer_completes_the_search(self):
+        results, state, _ = self.run_dialogue([
+            ("Je cherche un bon attaquant de moins de 25 ans",
+             {"intent": "recommend", "filters": {"position": "ST", "max_age": 24}, "clarify": "preferences.attributes"}),
+            ("La vitesse et la finition", {"intent": "refine", "preferences": {"attributes": ["PAC", "Finishing"]}}),
+        ])
+        self.assertNotIn("Je n'ai pas reconnu", results[1]["reply"])
+        self.assertEqual(state["search"].preferences.attributes, ["PAC", "Finishing"])
+
     def test_ambiguous_player_asks_for_the_club(self):
         results, state, extractor = self.run_dialogue([
             ("Un joueur comme Rodri", {"intent": "similar", "players": [{"name": "Rodri"}]}),

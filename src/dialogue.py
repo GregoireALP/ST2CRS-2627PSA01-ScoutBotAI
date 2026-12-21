@@ -28,7 +28,7 @@ QUESTIONS = {
     "filters.league": "Pouvez-vous préciser le championnat ?",
     "filters.club": "Pouvez-vous préciser le club ?",
     "preferences.foot": "Quel pied fort préférez-vous, gauche ou droit ?",
-    "preferences.attributes": "Quelles qualités sont prioritaires pour vous ?",
+    "preferences.attributes": "Quelles qualités sont prioritaires pour vous ? Par exemple : vitesse, finition, dribble, vision, jeu de tête ou endurance.",
     "preferences.play_styles": "Quel PlayStyle recherchez-vous ?",
     "preferences.tactical_role": "Quel rôle tactique envisagez-vous ?",
     "players": "Quel joueur souhaitez-vous utiliser comme référence ?",
@@ -40,6 +40,7 @@ TACTICAL = "La recherche tactique est indisponible pour le moment."
 INCONSISTENT = "Ces critères sont incompatibles. Pouvez-vous préciser ce que vous voulez changer ?"
 NO_RESULT = "Aucun joueur ne correspond à ces critères. Souhaitez-vous assouplir l'âge, le budget ou le poste ?"
 NO_PASSAGE = "Je n'ai pas trouvé de fiche suffisamment pertinente. Pouvez-vous préciser le rôle, la formation ou le principe de jeu ?"
+PREFERENCE_SKIPPED = "Je n'ai pas reconnu cette préférence, voici une sélection selon vos autres critères. Vous pourrez l'ajouter ensuite, par exemple « Je préfère la vitesse et la finition »."
 VALUE_NOTE = "Valeurs marchandes estimées par Transfermarkt au 27 septembre 2024. Les notes EA FC sont des évaluations de scouting."
 DATA_NOTES = (
     VALUE_NOTE,
@@ -615,6 +616,9 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
             except (OSError, RuntimeError, ImportError, ValueError):
                 return finish("Le modèle d'extraction est indisponible. Réessayez après avoir vérifié son chargement.")
             request = CriteriaRequest.model_validate_json(output)
+            if request.intent == "out_of_scope" and draft is not None and field and field.startswith("preferences."):
+                #an unrecognized answer to an optional preference question still continues the pending search
+                request = CriteriaRequest(intent="refine")
             if request.intent == "out_of_scope" and draft is not None and field in ("filters.max_budget_eur", "filters.min_age", "filters.max_age", "filters.position"):
                 #a short factual answer can be recovered with the same vocabulary as the hybrid extractor
                 values = numeric_filters(extraction_message, True)
@@ -721,11 +725,16 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
         return finish(reply)
 
     candidate = request
+    skipped_preference = False
     try:
         if draft is not None and recruitment and request.intent == "recommend" and (draft.intent != "recommend" or draft.filters.position and request.filters.position and draft.filters.position != request.filters.position):
             draft = None
         if draft is not None:
             candidate = merge_pending(draft, request, field)
+            #a preference is optional: asking the same question again would block the coach
+            if field and field.startswith("preferences.") and candidate.clarify == field:
+                candidate = CriteriaRequest.model_validate(candidate.model_dump(exclude_unset=True, exclude={"clarify"}))
+                skipped_preference = True
         elif request.intent == "refine":
             active = state["search"] if not independent else None
             if active is not None and request.clarify:
@@ -802,6 +811,8 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
         reply = compare_reply(results, result["archetypes"], player_ids, attrs)
     else:
         reply = recommendation_reply(results, checked, result["archetypes"], reference, details)
+        if skipped_preference:
+            reply = PREFERENCE_SKIPPED + "\n\n" + reply
     subject = mixed[1] if len(mixed) > 1 else state["search_text"] if draft is not None else message
     subject_text = normalize_text(subject)
     specific_role = re.search(r"\b(?:piston|regista|faux neuf|box to box|lateral inverse|lateral rentrant|gardien relanceur|attaquant pivot|ailier rentrant)\b", subject_text)

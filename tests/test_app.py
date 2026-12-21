@@ -40,7 +40,9 @@ class TestApp(unittest.TestCase):
                                                                 "max_budget_eur": 20000000}}])
         self.assertFalse(app.exception)
         self.assertIn("Voici ma sélection", app.chat_message[1].markdown[0].value)
-        self.assertEqual([tab.label for tab in app.tabs], ["Joueurs", "Radar", "Profils GMM"])
+        self.assertEqual([tab.label for tab in app.tabs], ["Joueurs", "Terrain", "Radar", "Profils GMM"])
+        #the radar compares the first two of the five players by default
+        self.assertEqual(len(app.multiselect[0].value), 2)
         players = app.dataframe[0].value
         self.assertEqual(len(players), 5)
         self.assertTrue((players["Âge"] <= 24).all())
