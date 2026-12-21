@@ -7,15 +7,15 @@ from functools import lru_cache
 import pandas as pd
 from pydantic import ValidationError
 
-from src.archetypes import get_archetypes, load_archetypes
+from src.archetypes import FEATURES, GROUPS, get_archetypes, load_archetypes
 from src.criteria_schema import (CLUB_ALIASES, LEAGUE_ALIASES, PLAYER_ALIASES, ClarificationNeeded, CriteriaRequest,
                                  PlayerReference, resolve_label, resolve_player,
                                  update_search, validate_catalogue, matches_play_style)
 from src.data.join_players import normalize_text
 from src.extraction_pilot import SYSTEM_PROMPT
 from src.extraction_hybrid import ATTRIBUTES, catalogue_mentions, numeric_filters, mentions, POSITIONS
-from src.recommender import (GK_ATTRIBUTES, OUTFIELD_ATTRIBUTES, SUMMARY_ATTRIBUTES, compare_players,
-                             recommend_players, similar_players)
+from src.recommender import (GK_ATTRIBUTES, SUMMARY_ATTRIBUTES, compare_players,
+                             recommend_players, similar_players, split_positions)
 from src.tactical_rag import POSITION_LABELS, load_cards, load_search_terms
 
 Extractor = Callable[[list[dict]], str]
@@ -108,63 +108,176 @@ def profile_description(profiles):
     return f"un profil de {label}"
 
 
-def recommendation_reply(results, request, profiles, reference=None, details=None):
+#position-specific scouting notes used for explanations only
+ROLE_ATTRIBUTES = {
+    "Centre-backs": ["Def Awareness", "Standing Tackle", "Long Passing", "Heading Accuracy", "Strength"],
+    "Full-backs": ["Stamina", "Crossing", "Sprint Speed", "Standing Tackle", "Short Passing"],
+    "Central midfielders": ["Vision", "Short Passing", "Long Passing", "Ball Control", "Dribbling", "Interceptions", "Stamina"],
+    "Wide attackers": ["Sprint Speed", "Dribbling", "Crossing", "Ball Control", "Finishing"],
+    "Strikers": ["Finishing", "Positioning", "Sprint Speed", "Ball Control", "Heading Accuracy", "Strength"],
+    "Goalkeepers": GK_ATTRIBUTES,
+}
+
+
+def position_group(position):
+    return next(group for group, positions in GROUPS.items() if position in positions)
+
+
+def recommendation_explanations(results, request, profiles, reference, details):
+    """Describe the ranking with catalogue values, without changing its computation."""
+    explanations = {}
+    wanted = request.filters.position
+    if wanted is None and reference is not None:
+        wanted = reference["Position"]
+    for _, row in results.iterrows():
+        player_id = int(row["player_id"])
+        player = details.loc[details["player_id"].eq(player_id)].iloc[0] if details is not None else row
+        attributes = list(request.preferences.attributes or [])
+        notes = []
+        if reference is not None:
+            relevant = ROLE_ATTRIBUTES[position_group(reference["Position"])]
+            #prefer relevant strong shared qualities over small gaps in unrelated ratings
+            available = [a for a in relevant if pd.notna(player[a]) and pd.notna(reference[a])]
+            available.sort(key=lambda a: min(player[a], reference[a]) - abs(player[a] - reference[a]), reverse=True)
+            selected = list(dict.fromkeys(attributes + available[:3]))
+            qualities = []
+            for a in selected:
+                if pd.notna(reference[a]):
+                    qualities.append(f"{LABELS[a]} {rating(player[a])} ({reference['Name']} : {rating(reference[a])})")
+                else:
+                    qualities.append(f"{LABELS[a]} {rating(player[a])}")
+            if available:
+                nearest = min(available[:3], key=lambda a: abs(player[a] - reference[a]))
+                notes.append(f"Profil proche notamment en {LABELS[nearest]}.")
+        else:
+            selected = attributes or ["OVR"]
+            qualities = [f"{LABELS[a]} {rating(player[a])}" for a in selected]
+            if attributes:
+                strongest = max(attributes, key=lambda a: row.get(a + " pct", 0))
+                percentile = row.get(strongest + " pct")
+                if pd.notna(percentile):
+                    if percentile >= 90:
+                        notes.append(f"Parmi les 10 % les mieux notés à son poste en {LABELS[strongest]}.")
+                    elif percentile >= 75:
+                        notes.append(f"Parmi les 25 % les mieux notés à son poste en {LABELS[strongest]}.")
+                    elif percentile > 50:
+                        notes.append(f"Au-dessus de la médiane de son poste en {LABELS[strongest]}.")
+                    else:
+                        notes.append("Sa note générale contribue aussi à son classement.")
+            else:
+                notes.append("Sélection selon la note générale et vos critères.")
+        #enrich only the recommendation card with a fixed position-specific set of ratings
+        display_attributes = selected
+        if reference is None:
+            group = position_group(wanted or player["Position"])
+            relevant = list(dict.fromkeys(ROLE_ATTRIBUTES[group] + FEATURES[group]))
+            requested_labels = {LABELS[a] for a in attributes}
+            complementary = [a for a in relevant if a in player.index and LABELS[a] not in requested_labels][:6]
+            display_attributes = list(dict.fromkeys(attributes + complementary))
+        #keep the selected ratings available for the interface without parsing the terminal text
+        attribute_ratings = [
+            {"attribute": a, "label": LABELS[a], "value": player[a],
+             "reference": reference[a] if reference is not None else None, "requested": a in attributes}
+            for a in display_attributes if a != "OVR"
+        ]
+        play_styles = []
+        for style in request.preferences.play_styles or []:
+            status = "présent" if matches_play_style(style, player["play style"]) else "non confirmé"
+            play_styles.append(f"PlayStyle {style} {status}")
+        qualities.extend(play_styles)
+        if request.preferences.foot and player["Preferred foot"] != request.preferences.foot:
+            notes.append("Pied différent de votre préférence.")
+        if row["warning"]:
+            notes.append("budget non vérifiable, à confirmer.")
+        alternate = ""
+        if wanted and row["Position"] != wanted:
+            alternate = f"Peut aussi jouer {POSITIONS_FR.get(wanted, wanted)}."
+        description = profile_description(profiles.get(player_id))
+        if description:
+            notes.append(f"Tendance : {description}.")
+        explanations[player_id] = {"qualities": qualities, "notes": notes, "alternate": alternate,
+                                   "attribute_ratings": attribute_ratings, "play_styles": play_styles}
+    return explanations
+
+
+def recommendation_summary(results, request, reference):
     if results.empty:
         return NO_RESULT
-    similar = request.intent == "similar"
-    lines = [f"Voici les profils les plus proches de {reference['Name']} ({reference['Team']})." if similar
-             else "Voici ma sélection, classée selon vos critères (score sur 100).", ""]
-    profile_groups = {}
-    for rank, (_, row) in enumerate(results.iterrows(), start=1):
-        reasons = []
-        if similar:
-            reasons.append(f"similarité du profil {row['similarity']} %")
-            player = details.loc[details["player_id"].eq(row["player_id"])].iloc[0]
-            features = GK_ATTRIBUTES if reference["Position"] == "GK" else OUTFIELD_ATTRIBUTES
-            distances = (player[features].astype(float) - reference[features].astype(float)).abs().dropna()
-            close = distances.sort_values().head(3).index
-            if len(close):
-                reasons.append("notes proches de la référence : " + ", ".join(
-                    f"{LABELS[label]} {rating(player[label])} contre {rating(reference[label])}" for label in close))
-        else:
-            for attribute in request.preferences.attributes or []:
-                detail = f"{LABELS[attribute]} {rating(row[attribute])}"
-                reasons.append(detail)
-            if not reasons:
-                reasons.append(f"note générale {rating(row['OVR'])}")
-            for style in request.preferences.play_styles or []:
-                status = "présent" if matches_play_style(style, row["play style"]) else "non confirmé"
-                reasons.append(f"PlayStyle {style} {status}")
-            if request.preferences.foot and row["Preferred foot"] != request.preferences.foot:
-                reasons.append("pied différent de votre préférence")
-        if row["warning"]:
-            reasons.append("budget non vérifiable, à confirmer")
-        if request.filters.position and row["Position"] != request.filters.position:
-            reasons.append(f"peut aussi jouer {POSITIONS_FR.get(request.filters.position, request.filters.position)}")
-        position = POSITIONS_FR.get(row["Position"], row["Position"])
-        line = (f"{rank}. {row['Name']} ({row['Team']}, {position}, {row['Age']} ans, "
-                f"{format_value(row['market_value_ref_eur'])}, pied {FOOT.get(row['Preferred foot'], 'inconnu')})")
-        if not similar:
-            line += f" — Score {row['score']}/100"
-        lines.append(line + " — " + ", ".join(reasons) + ".")
-        description = profile_description(profiles.get(int(row["player_id"])))
-        if description:
-            profile_groups.setdefault(description, []).append(rank)
-    lines.append("")
-    for description, ranks in profile_groups.items():
-        if len(ranks) == len(results) and len(ranks) > 1:
-            lines.append(f"Tous présentent plutôt {description}.")
-        elif len(ranks) == 1:
-            lines.append(f"Le n°{ranks[0]} présente plutôt {description}.")
-        else:
-            lines.append(f"Les n°{', '.join(map(str, ranks))} présentent plutôt {description}.")
-    if similar and (request.preferences.attributes or request.preferences.play_styles):
-        lines.append("Les qualités et PlayStyles souhaités servent de repères de lecture du profil. La similarité est calculée sur l'ensemble des notes détaillées.")
-    if similar and request.preferences.foot:
-        lines.append("Votre préférence de pied départage les profils de similarité égale.")
+    lines = [f"Voici les profils les plus proches de {reference['Name']} ({reference['Team']})." if reference is not None
+             else "Voici ma sélection, classée selon vos critères."]
+    if reference is not None:
+        lines.append("La similarité porte sur l'ensemble des notes détaillées. Les qualités affichées illustrent la comparaison.")
+        if request.preferences.foot:
+            lines.append("La préférence de pied départage les profils de similarité égale.")
+        if request.preferences.play_styles:
+            lines.append("Les PlayStyles souhaités servent de repères de lecture.")
     if request.preferences.tactical_role:
-        lines.append("Votre rôle souhaité oriente le conseil tactique. La sélection est classée selon vos autres critères.")
-    return "\n".join(lines).rstrip()
+        lines.append("Le rôle souhaité oriente le conseil tactique. La sélection suit vos autres critères.")
+    return " ".join(lines)
+
+
+def recommendation_reply(results, request, profiles, reference=None, details=None, explanations=None):
+    if results.empty:
+        return NO_RESULT
+    if explanations is None:
+        explanations = recommendation_explanations(results, request, profiles, reference, details)
+    lines = [recommendation_summary(results, request, reference), ""]
+    for rank, (_, row) in enumerate(results.iterrows(), start=1):
+        info = explanations[int(row["player_id"])]
+        position = POSITIONS_FR.get(row["Position"], row["Position"])
+        score = (f"Similarité avec {reference['Name']} {row['similarity']} %" if reference is not None
+                 else f"Score de recommandation {row['score']}/100")
+        lines.append(f"{rank}. {row['Name']} ({row['Team']}, {position}, {row['Age']} ans, "
+                     f"{format_value(row['market_value_ref_eur'])}, pied {FOOT.get(row['Preferred foot'], 'inconnu')}) - {score}. "
+                     + ", ".join(info["qualities"]) + ". " + " ".join([*info["notes"], info["alternate"]]).strip())
+    return "\n".join(lines)
+
+
+def comparison_summary(details, active_search=None, shortlist=None):
+    """Summarise measured differences and recall the existing ranking when relevant."""
+    first, second = details.iloc[0], details.iloc[1]
+    sentences = []
+    names = {row["player_id"]: row["Name"] if first["Name"] != second["Name"] else f"{row['Name']} ({row['Team']})"
+             for _, row in details.iterrows()}
+    leader = None
+    if shortlist:
+        leader = min(details["player_id"].tolist(), key=shortlist.index)
+        sentences.append(f"{names[leader]} est le mieux placé des deux dans votre sélection précédente.")
+    attributes = list(active_search.preferences.attributes or []) if active_search else []
+    if not attributes and (first["Position"] == "GK") == (second["Position"] == "GK"):
+        common = ROLE_ATTRIBUTES[position_group(first["Position"])]
+        attributes = [a for a in common if pd.notna(first[a]) and pd.notna(second[a])]
+        attributes.sort(key=lambda a: abs(first[a] - second[a]), reverse=True)
+    #also give one useful contrasting attacking or defensive quality if available
+    extras = SUMMARY_ATTRIBUTES if first["Position"] != "GK" and second["Position"] != "GK" else []
+    if active_search and active_search.filters.position == "ST":
+        extras = ["SHO", "DRI", "PHY", "PAS", "PAC"]
+    if attributes and extras:
+        extras = [a for a in extras if a not in attributes and pd.notna(first[a]) and pd.notna(second[a])]
+        if not active_search or active_search.filters.position != "ST":
+            extras.sort(key=lambda a: abs(first[a] - second[a]), reverse=True)
+        attributes = attributes + extras[:1]
+    advantages = {}
+    compared_attributes = attributes[:3]
+    for a in compared_attributes:
+        if pd.notna(first[a]) and pd.notna(second[a]) and first[a] != second[a]:
+            best, other = (first, second) if first[a] > second[a] else (second, first)
+            advantages.setdefault(best["player_id"], []).append(f"{LABELS[a]} ({best[a]:.0f} contre {other[a]:.0f})")
+    previous = leader
+    for player_id, qualities in advantages.items():
+        name = "Il" if player_id == previous else names[player_id]
+        sentences.append(f"{name} se distingue en " + " et en ".join(qualities) + ".")
+        previous = player_id
+    v1, v2 = first["market_value_ref_eur"], second["market_value_ref_eur"]
+    if pd.notna(v1) and pd.notna(v2) and v1 != v2:
+        best = first if v1 < v2 else second
+        name = "Il" if best["player_id"] == previous else names[best["player_id"]]
+        sentences.append(f"{name} est estimé moins cher ({format_value(best['market_value_ref_eur'])}).")
+    if active_search and active_search.preferences.foot and first["Preferred foot"] != second["Preferred foot"]:
+        for row in (first, second):
+            if row["Preferred foot"] == active_search.preferences.foot:
+                sentences.append(f"{names[row['player_id']]} correspond à votre préférence de pied.")
+    return " ".join(sentences) or "Le choix dépend des qualités que vous souhaitez privilégier.", compared_attributes
 
 
 def compare_reply(table, profiles, ids, attributes):
@@ -435,7 +548,88 @@ def contextual_query(subject, ids, players, archetypes, position=None):
     return subject + (". Poste et profil : " + "; ".join(context) if context else "")
 
 
-def tactical_reply(query, subject, ids, players, retrieve, contextual=False, archetypes=None, previous_sources=None):
+FORMATIONS = {"T17": "4-3-3", "T18": "4-2-3-1", "T19": "3-5-2", "T20": "3-4-3", "T21": "4-4-2"}
+FORMATION_ROLES = {
+    "T17": {
+        "Centre-backs": "dans la ligne de quatre", "Full-backs": "sur un côté de la défense à quatre",
+        "Central midfielders": "comme pivot pour la circulation ou relayeur plus haut",
+        "Wide attackers": "sur un côté du trio offensif pour donner de la largeur",
+        "Strikers": "à la pointe du trio offensif, avec des solutions sur les côtés",
+    },
+    "T18": {
+        "Centre-backs": "dans la ligne de quatre", "Full-backs": "sur un côté de la défense",
+        "Central midfielders": "dans le double pivot pour protéger l'axe et ressortir le ballon",
+        "Wide attackers": "sur un côté pour créer des duels", "Strikers": "en pointe avec le meneur à proximité",
+    },
+    "T19": {
+        "Centre-backs": "parmi les trois centraux", "Full-backs": "comme piston, si la couverture du couloir le permet",
+        "Central midfielders": "dans le trio axial pour densifier l'entrejeu",
+        "Wide attackers": "dans un rôle de piston, sous réserve de sa couverture défensive",
+        "Strikers": "dans le duo d'attaque",
+    },
+    "T20": {
+        "Centre-backs": "parmi les trois centraux, avec la possibilité d'avancer pour ouvrir des angles de passe",
+        "Full-backs": "sur un côté des quatre milieux, si la couverture du couloir le permet",
+        "Central midfielders": "au milieu, avec la possibilité de décrocher pour faire évoluer la structure",
+        "Wide attackers": "sur un côté du trio offensif pour offrir des solutions de passe",
+        "Strikers": "dans le trio offensif",
+    },
+    "T21": {
+        "Centre-backs": "dans la ligne de quatre", "Full-backs": "sur un côté de la défense",
+        "Central midfielders": "dans le duo axial, en surveillant l'éventuelle infériorité au milieu",
+        "Wide attackers": "sur un côté du milieu pour soutenir les deux pointes",
+        "Strikers": "dans le duo d'attaque, en coordination avec l'autre pointe",
+    },
+}
+
+
+def formation_advice(row, formations, position, archetypes):
+    """Relate a retrieved formation to positions and scouting notes in the catalogue."""
+    alternatives = split_positions(row["Alternative positions"])
+    role_position = position if position in [row["Position"], *alternatives] else row["Position"]
+    group = position_group(role_position)
+    foot = FOOT.get(row["Preferred foot"])
+    intro = f"{row['Name']} : {POSITIONS_FR[row['Position']]}"
+    if role_position != row["Position"]:
+        intro += f", également {POSITIONS_FR[role_position]}"
+    if foot:
+        intro += f", pied {foot}"
+    lines = [intro + "."]
+    for card in formations:
+        role = FORMATION_ROLES[card].get(group)
+        if card == "T18" and role_position == "CAM":
+            role = "en numéro dix pour relier les lignes"
+        if role:
+            lines.append(f"En {FORMATIONS[card]}, vous pourriez le tester {role}.")
+    if group == "Goalkeepers":
+        lines.append("La fiche décrit l'organisation collective. Précisez le rôle attendu du gardien pour affiner ce conseil.")
+    if group == "Centre-backs" and set(formations) & {"T19", "T20"}:
+        if foot:
+            lines.append(f"En défense à trois, essayez-le comme central axial {foot} pour orienter ses passes vers ce côté. C'est une piste à confirmer selon ses automatismes.")
+        attributes = ["Short Passing", "Long Passing", "Def Awareness"]
+    elif group == "Strikers":
+        attributes = ["PAC", "Finishing", "Ball Control"]
+        if row["Position"] in GROUPS["Wide attackers"] or any(p in GROUPS["Wide attackers"] for p in alternatives):
+            if ("T17" in formations or "T20" in formations) and pd.notna(row["PAC"]):
+                lines.append(f"Sa vitesse ({rating(row['PAC'])}) et ses postes de couloir permettent aussi d'envisager des déplacements vers les espaces latéraux.")
+                attributes.remove("PAC")
+    elif group == "Wide attackers" and "T19" in formations:
+        attributes = ["Stamina", "Crossing", "Def Awareness"]
+    else:
+        attributes = ROLE_ATTRIBUTES[group][:3]
+    qualities = [f"{LABELS[a]} {rating(row[a])}" for a in attributes if pd.notna(row[a])]
+    if qualities:
+        lines.append("Repères pour ce choix : " + ", ".join(qualities) + ".")
+    if archetypes is not None:
+        description = profile_description(get_archetypes(int(row.name), archetypes))
+        if description:
+            lines.append(f"Ses notes suggèrent plutôt {description}.")
+    lines.append("À confirmer sur le terrain, selon ses déplacements et les automatismes collectifs.")
+    return " ".join(lines)
+
+
+def tactical_reply(query, subject, ids, players, retrieve, contextual=False, archetypes=None, previous_sources=None,
+                   position=None):
     if retrieve is None and previous_sources is None:
         return TACTICAL, []
     text = normalize_text(subject)
@@ -454,6 +648,11 @@ def tactical_reply(query, subject, ids, players, retrieve, contextual=False, arc
             return TACTICAL, []
     #retrieval scores alone do not establish that a passage answers the coach's question
     sources = [p for p in passages if p["id"] in topics]
+    specified = {card for card, formation in FORMATIONS.items()
+                 if re.search(r"\b" + re.escape(normalize_text(formation)) + r"\b", text)}
+    if specified:
+        #shared vocabulary can match another formation, even when the coach names one explicitly
+        sources = [p for p in sources if p["id"] not in FORMATIONS or p["id"] in specified]
     if ids and back_three(text) and not re.search(r"\b(?:piston|pistons|couloir)\b", text):
         positions = players.loc[players["player_id"].isin(ids), "Position"]
         if not positions.isin(["LB", "RB", "LM", "RM"]).any():
@@ -463,36 +662,11 @@ def tactical_reply(query, subject, ids, players, retrieve, contextual=False, arc
     lines = [p["passage"] for p in sources]
     if ids:
         rows = players.set_index("player_id").loc[ids]
-        formations = {p["id"] for p in sources} & {"T19", "T20"}
+        formations = [p["id"] for p in sources if p["id"] in FORMATION_ROLES]
         if formations:
+            lines.append("**Pistes à tester avec vos joueurs**")
             for _, row in rows.iterrows():
-                name = row["Name"]
-                if row["Position"] == "CB":
-                    lines.append(f"{name} est défenseur central. Vous pouvez l'envisager parmi les trois centraux de cette structure.")
-                    foot = FOOT.get(row["Preferred foot"])
-                    if foot:
-                        lines.append(f"Il est {'gaucher' if foot == 'gauche' else 'droitier'} d'après EA FC. Vous pourriez le tester comme central axial {foot} pour orienter ses passes vers ce côté. C'est une piste à confirmer selon ses automatismes et les joueurs qui l'entourent.")
-                    else:
-                        lines.append("Le côté et le rôle précis restent à définir selon ses qualités et ses partenaires.")
-                    qualities = [f"{LABELS[label]} {rating(row[label])}" for label in ("Short Passing", "Long Passing", "Def Awareness") if pd.notna(row[label])]
-                    if qualities:
-                        lines.append("Repères de scouting EA FC : " + ", ".join(qualities) + ".")
-                    if "T20" in formations:
-                        lines.append("Le 3-4-3 permet à un central d'avancer pour offrir des angles de passe ; observez aussi sa coordination avec les partenaires.")
-                elif row["Position"] in ("LB", "RB", "LM", "RM"):
-                    lines.append(f"{name} joue sur le côté. Les fiches décrivent une organisation qui demande de la largeur. L'utilisation comme piston reste à vérifier, notamment sa capacité à couvrir le couloir.")
-                elif row["Position"] in ("CM", "CDM", "CAM"):
-                    lines.append(f"{name} évolue principalement au milieu. Vous pouvez l'envisager dans l'entrejeu de cette structure.")
-                    if "T19" in formations:
-                        lines.append("Le 3-5-2 offre trois places dans l'axe du milieu pour densifier l'entrejeu.")
-                    if "T20" in formations:
-                        lines.append("Le 3-4-3 permet à un milieu de descendre pour faire évoluer la structure pendant le jeu.")
-                else:
-                    lines.append(f"{name} joue {POSITIONS_FR.get(row['Position'], row['Position'])}. Pour définir son rôle dans ce système, il faudrait préciser son placement et les joueurs qui l'entourent.")
-                if archetypes is not None:
-                    description = profile_description(get_archetypes(int(row.name), archetypes))
-                    if description:
-                        lines.append(f"Ses évaluations suggèrent plutôt {description}, à confirmer sur le terrain.")
+                lines.append(formation_advice(row, formations, position, archetypes))
         attributes = list(dict.fromkeys(a for p in sources for a in TACTICAL_ATTRIBUTES.get(p["id"], [])))
         if attributes:
             lines.append("Pour ce rôle, voici les qualités à examiner :")
@@ -517,10 +691,13 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
            top_k: int = 5, *, archetypes=None, retrieve=None) -> dict:
     """Answer one turn in place and expose the data needed by the interface."""
     result = dict(reply=NOT_UNDERSTOOD, request=None, results=None, clarify=None,
-                  player_ids=[], player_details=None, archetypes={}, radar=None, sources=[])
+                  player_ids=[], player_details=None, archetypes={}, radar=None, sources=[],
+                  display_reply=None, explanations={}, reference=None, comparison_attributes=[], comparison_search=None)
 
     def finish(reply):
+        reply = reply.replace("—", "-").replace("–", "-")
         result["reply"] = reply
+        result["display_reply"] = (result["display_reply"] or reply).replace("—", "-").replace("–", "-")
         state["history"].extend([{"role": "user", "content": message}, {"role": "assistant", "content": reply}])
         return result
 
@@ -711,8 +888,9 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
             query_subject = "Comment utiliser ce joueur dans ce contexte tactique : " + ", ".join(titles) + " ?" if selected else "Comment appliquer " + ", ".join(titles) + " ?"
         query = (contextual_query(query_subject, selected, players, archetypes, position) if len(selected) == 1
                  else query_subject + (" " + POSITION_LABELS.get(position, position) if position else ""))
+        advice_position = position if set(selected).issubset(state["last_ids"]) else None
         reply, result["sources"] = tactical_reply(query, subject, selected, players, retrieve, contextual,
-                                                  archetypes, previous if reuse else None)
+                                                  archetypes, previous if reuse else None, advice_position)
         if result["sources"] and contextual and not selected:
             reply += "\nPour choisir un joueur, décrivez d'abord le profil que vous recherchez."
         if result["sources"]:
@@ -808,17 +986,32 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
                 if attribute not in attrs:
                     results.loc[attribute] = details[attribute].tolist()
                     attrs.append(attribute)
-        reply = compare_reply(results, result["archetypes"], player_ids, attrs)
+        active = state["search"] if set(player_ids).issubset(state["last_ids"]) else None
+        conclusion, relevant = comparison_summary(details, active, state["last_ids"] if active else None)
+        for attribute in relevant:
+            if attribute not in results.index:
+                results.loc[attribute] = details[attribute].tolist()
+        attrs = list(dict.fromkeys([*relevant, *attrs]))
+        result["comparison_attributes"] = attrs
+        result["comparison_search"] = active
+        result["display_reply"] = conclusion
+        reply = compare_reply(results, result["archetypes"], player_ids, attrs) + "\n\n" + conclusion
     else:
-        reply = recommendation_reply(results, checked, result["archetypes"], reference, details)
+        result["reference"] = reference
+        result["explanations"] = recommendation_explanations(results, checked, result["archetypes"], reference, details)
+        result["display_reply"] = recommendation_summary(results, checked, reference)
+        reply = recommendation_reply(results, checked, result["archetypes"], reference, details, result["explanations"])
         if skipped_preference:
             reply = PREFERENCE_SKIPPED + "\n\n" + reply
+            result["display_reply"] = PREFERENCE_SKIPPED + "\n\n" + result["display_reply"]
     subject = mixed[1] if len(mixed) > 1 else state["search_text"] if draft is not None else message
     subject_text = normalize_text(subject)
     specific_role = re.search(r"\b(?:piston|regista|faux neuf|box to box|lateral inverse|lateral rentrant|gardien relanceur|attaquant pivot|ailier rentrant)\b", subject_text)
     if len(mixed) > 1 or request.preferences.tactical_role or specific_role or topic_ids(subject_text) and re.search(r"\b(?:pour|dans|avec|role|systeme|pressing)\b", subject_text):
-        advice, result["sources"] = tactical_reply(subject, subject, player_ids, players, retrieve, archetypes=archetypes)
+        advice, result["sources"] = tactical_reply(subject, subject, player_ids, players, retrieve, archetypes=archetypes,
+                                                   position=checked.filters.position)
         reply += "\n\n" + advice
+        result["display_reply"] += "\n\n" + advice
         if result["sources"]:
             state["tactical_text"] = subject
             state["tactical_ids"] = player_ids

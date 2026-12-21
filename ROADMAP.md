@@ -56,6 +56,22 @@ After the final successful terminal review, we made presentation-only adjustment
 
 After the integration commit `5b6d0f7`, Anaëlle confirmed the clean terminal presentation and identified an undefined age condition that was lost before ranking. We now ask for the relevant age bound when a qualitative request such as “jeune”, “plus jeune” or “expérimenté” has no explicit bound. The pending request preserves position, budget and qualities. Real CPU checks confirm the initial age clarification, a younger-player refinement, an experienced-player request and a request with an explicit age limit. The final regression suite passes 123 tests in 56.848 s. The validated hybrid extractor and historical evaluations remain unchanged. The corrective commit is ready for manual publication before the Streamlit handoff.
 
+### Step 10 - Streamlit application
+
+Grégoire implemented the Streamlit interface on 21 December and verified the real model on his CUDA machine. The published baseline at `ed0a6f3` passes 128 regression tests on Anaëlle's CPU machine. We kept the cached resources, independent conversation state, green theme, and per-turn history. The final interface uses compact player cards, a comparison table with a contextual conclusion, a schematic pitch, a 0 to 100 radar with the similarity reference available, and stacked GMM probability bars. The active search and optional preferences are displayed separately. Visual interactions use stored turn data and draw only the selected view.
+
+We improved the similarity explanations using position-relevant catalogue ratings and personalised advice for retrieved formation cards using the player's actual positions, preferred foot and scouting ratings. These changes concern the explanations and the interface. We preserve the trained models, ranking, retrieval configuration, cluster memberships and historical evaluation results. The final independent evaluation and human tactical review remain step 11.
+
+The whole seven-turn scenario from Anaëlle's manual review passed on the actual CPU model in Streamlit in Chrome. We also verified a named comparison, formation follow-up, reset and standalone pressing question, and visually inspected the cards, full comparison table, pitch, radar and GMM bars. The direct 4-2-3-1 question about Pedri retains the clarification fallback when T18 is absent from the returned shortlist. Specifying the double pivot retrieves the relevant card, and our dialogue excludes other explicitly unrequested formation cards. Technical validation and the remaining manual publication are recorded in the project journal.
+
+The full regression suite passed 133 tests (140.040 s), followed by successful targeted dialogue (24 tests) and interface (five tests) checks after the final adjustments. Step 10 is ready for Anaëlle's final review and manual publication. Step 11 remains the independent evaluation.
+
+Anaëlle confirmed the functionality in her manual review and requested final presentation corrections. We restored the native responsive wide layout, rendered all three charts as SVG, compacted the GMM legend and clarified the score labels and player card layout. A browser check at 1920, 760 and 420 pixels and 29 targeted regression tests passed. The previous technical and model validation remains applicable. The seven accumulated step 10 files are ready for manual publication.
+
+After approving the new visual presentation, Anaëlle requested complementary EA FC ratings on recommendation cards. We highlight the requested attributes and populate the position-specific rating group from our existing feature lists, independently of the ranking score. We verified striker, centre-back, central midfielder and goalkeeper cards in Chrome using the actual catalogue and recommender. This completes the final card presentation for step 10.
+
+All 31 targeted Streamlit and dialogue regression tests passed (44.574 s). Step 10 is technically complete and ready for the manual publication of the seven accumulated files.
+
 ## Step 11 - Evaluation
 
 We will evaluate the integrated dialogue, including standalone greetings, thanks, farewells, capability questions, greetings combined with recruitment or tactical requests, and follow-up messages that preserve or refine the active search. We will also assess the relevance of recommendations, archetypes, and tactical citations.

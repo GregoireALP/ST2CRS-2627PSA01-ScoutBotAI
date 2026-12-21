@@ -1,8 +1,9 @@
 import json
 import unittest
+import pandas as pd
 
-from src.criteria_schema import load_catalogue
-from src.dialogue import DATA_NOTES, VALUE_NOTE, NOT_UNDERSTOOD, OUT_OF_SCOPE, TACTICAL, NO_RESULT, INCONSISTENT, NO_PASSAGE, answer, new_state
+from src.criteria_schema import CriteriaRequest, load_catalogue
+from src.dialogue import DATA_NOTES, VALUE_NOTE, NOT_UNDERSTOOD, OUT_OF_SCOPE, TACTICAL, NO_RESULT, INCONSISTENT, NO_PASSAGE, answer, new_state, tactical_reply, recommendation_explanations
 from src.extraction_pilot import SYSTEM_PROMPT
 from src.archetypes import load_archetypes
 from src.recommender import load_players, recommend_players
@@ -38,6 +39,81 @@ class TestDialogue(unittest.TestCase):
         for message, _ in turns:
             results.append(answer(message, state, extractor, self.players, self.catalogue))
         return results, state, extractor
+
+    def test_structured_shortlist_and_comparison(self):
+        state = new_state()
+        extractor = ScriptedExtractor([{"intent": "recommend", "filters": {"position": "ST", "max_age": 24,
+                                       "max_budget_eur": 29999999}, "preferences": {"attributes": ["PAC"], "foot": "Left"}}])
+        result = answer("Attaquant rapide, 24 ans maximum, moins de 30 millions, de préférence gaucher",
+                        state, extractor, self.players, self.catalogue, archetypes=self.archetypes)
+        expected = recommend_players(result["request"], self.players)["player_id"].tolist()
+        self.assertEqual(result["player_ids"], expected)
+        self.assertNotIn(result["player_details"].iloc[0]["Name"], result["display_reply"])
+        self.assertIn("vitesse", result["explanations"][expected[0]]["qualities"][0])
+        compared = answer("Compare les deux premiers", state, extractor, self.players, self.catalogue)
+        self.assertEqual(compared["player_ids"], expected[:2])
+        self.assertIn(result["player_details"].iloc[0]["Name"], compared["display_reply"])
+        self.assertIn("vitesse", compared["display_reply"])
+        self.assertEqual(state["last_ids"], expected)
+
+    def test_similarity_explanation_uses_reference_position(self):
+        results, state, _ = self.run_dialogue([("Un joueur similaire à Pedri",
+                                               {"intent": "similar", "players": [{"name": "Pedri"}]})])
+        result = results[0]
+        self.assertEqual(result["reference"]["Name"], "Pedri")
+        for info in result["explanations"].values():
+            qualities = " ".join(info["qualities"])
+            self.assertNotIn("penalties", qualities)
+            self.assertNotIn("finition", qualities)
+            self.assertTrue(any(label in qualities for label in ("passes", "vision", "contrôle", "dribble")))
+        self.assertEqual(state["last_ids"], result["player_ids"])
+
+    def test_complementary_card_attributes_by_requested_position(self):
+        catalogue = self.players.set_index("player_id")
+        for position, requested in [("ST", ["PAC", "Finishing"]), ("CB", ["Standing Tackle", "Def Awareness"]),
+                                    ("CM", ["Vision", "DRI"]), ("GK", ["GK Reflexes"]), (None, [])]:
+            with self.subTest(position=position):
+                filters = {"position": position} if position else {"max_budget_eur": 60000000}
+                request = CriteriaRequest(intent="recommend", filters=filters,
+                                          preferences={"attributes": requested} if requested else {})
+                results = recommend_players(request, self.players)
+                expected = results.copy(deep=True)
+                explanations = recommendation_explanations(results, request, {}, None, self.players)
+                pd.testing.assert_frame_equal(results, expected)
+                for player_id, info in explanations.items():
+                    ratings = info["attribute_ratings"]
+                    self.assertEqual([a["attribute"] for a in ratings if a["requested"]], requested)
+                    self.assertEqual([a["attribute"] for a in ratings[:len(requested)]], requested)
+                    self.assertTrue(4 <= len(ratings) - len(requested) <= 6)
+                    self.assertEqual(len({a["label"] for a in ratings}), len(ratings))
+                    for attribute in ratings:
+                        value = catalogue.loc[player_id, attribute["attribute"]]
+                        if pd.isna(value):
+                            self.assertTrue(pd.isna(attribute["value"]))
+                        else:
+                            self.assertEqual(attribute["value"], value)
+
+    def test_formation_advice_uses_catalogue_and_retrieved_card(self):
+        cards = {card["id"]: {**card, "passage": card["text"]} for card in load_cards()}
+        for name, formation, card, position, evidence in [
+            ("Karim Adeyemi", "4-3-3", "T17", "ST", "vitesse (96/100)"),
+            ("Pedri", "4-2-3-1", "T18", None, "double pivot"),
+            ("Hiroki Ito", "3-5-2", "T19", None, "central axial gauche"),
+            ("William Saliba", "4-4-2", "T21", None, "ligne de quatre"),
+        ]:
+            player_id = int(self.players.loc[self.players["Name"].eq(name), "player_id"].iloc[0])
+            advice, sources = tactical_reply(formation, formation, [player_id], self.players,
+                                             lambda query: [cards[card]], archetypes=self.archetypes, position=position)
+            self.assertEqual([source["id"] for source in sources], [card])
+            self.assertIn(cards[card]["text"], advice)
+            self.assertIn(name, advice)
+            self.assertIn(evidence, advice)
+            self.assertIn("À confirmer", advice)
+        pedri = int(self.players.loc[self.players["Name"].eq("Pedri"), "player_id"].iloc[0])
+        advice, sources = tactical_reply("double pivot 4-2-3-1", "double pivot 4-2-3-1", [pedri], self.players,
+                                         lambda query: [cards["T18"], cards["T20"]], archetypes=self.archetypes)
+        self.assertEqual([source["id"] for source in sources], ["T18"])
+        self.assertNotIn("3-4-3", advice)
 
     def test_recommend_then_refine_then_remove_a_filter(self):
         results, state, _ = self.run_dialogue([
