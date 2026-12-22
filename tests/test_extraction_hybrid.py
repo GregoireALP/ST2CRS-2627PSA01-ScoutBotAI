@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from src.criteria_schema import CriteriaRequest, load_catalogue
 from src.dialogue import answer, new_state
-from src.extraction_hybrid import extract_hybrid, hybrid_output, numeric_filters
+from src.extraction_hybrid import budget_bounds, extract_hybrid, hybrid_output, numeric_filters
 from src.extraction_hybrid_evaluation import load_questions
 from src.recommender import load_players
 
@@ -26,6 +26,35 @@ class TestHybridExtraction(unittest.TestCase):
                          {"max_budget_eur": 8000000, "min_age": 24})
         self.assertEqual(numeric_filters("à moins d'un million et pas plus de 30 ans", False),
                          {"max_budget_eur": 999999, "max_age": 30})
+        self.assertEqual(numeric_filters("pas moins de 30 ans et moins de 25 millions", False),
+                         {"max_budget_eur": 24999999, "min_age": 30})
+        self.assertEqual(budget_bounds("au moins 40 millions et moins de 20 millions"),
+                         {"min": 40000000, "max": 19999999})
+        self.assertEqual(budget_bounds("au moins 40 et moins de 20 millions"),
+                         {"min": 40000000, "max": 19999999})
+        self.assertEqual(numeric_filters("au moins 32 et moins de 20 ans", False),
+                         {"min_age": 32, "max_age": 19})
+
+    def test_heading_synonyms_and_distinct_ratings(self):
+        for wording in ("bon de la tête", "fort de la tête", "bon dans le jeu aérien", "bon dans les airs"):
+            result = self.extract(f"Je veux un avant-centre âgé d'au moins 30 ans, {wording}, à 25 millions maximum.")
+            self.assertEqual(result["preferences"]["attributes"], ["Heading Accuracy"])
+            self.assertEqual(result["filters"], {"position": "ST", "min_age": 30, "max_budget_eur": 25000000})
+        result = self.extract("Un défenseur central avec du jeu de tête, de la détente et de la force")
+        self.assertEqual(result["preferences"]["attributes"], ["Heading Accuracy", "Jumping", "Strength"])
+        result = self.extract("Un attaquant avec des tirs de loin, de la finition et une bonne vitesse de pointe")
+        self.assertEqual(result["preferences"]["attributes"], ["Long Shots", "Finishing", "Sprint Speed"])
+
+    def test_verified_club_aliases_and_unlimited_budget(self):
+        for club in ("Bayern Munich", "FC Bayern München", "Bayern", "Bayern Munchen"):
+            result = self.extract(f"Je cherche un joueur du {club}, défenseur central, sans limite de budget, bon dans les interceptions.")
+            self.assertEqual(result["filters"], {"position": "CB", "club": "FC Bayern München"})
+            self.assertEqual(result["preferences"]["attributes"], ["Interceptions"])
+        self.assertEqual(self.extract("Un milieu central de Manchester United")["filters"]["club"], "Man Utd")
+        self.assertEqual(self.extract("Un attaquant du Paris Saint-Germain")["filters"]["club"], "Paris SG")
+        self.assertEqual(self.extract("Un défenseur central de Manchester", '{"intent":"recommend","filters":{"club":"Manchester"}}')["clarify"], "filters.club")
+        self.assertEqual(self.extract("Un défenseur central de Manchester", '{"intent":"recommend","filters":{"club":"Manchester City"}}')["clarify"], "filters.club")
+        self.assertEqual(self.extract("Un défenseur central de Manchester City")["filters"]["club"], "Manchester City")
 
     def test_compare_does_not_lose_correct_players(self):
         raw = '{"intent":"compare","players":[{"name":"Pedri"},{"name":"Jamal Musiala"}],"preferences":{"attributes":["Strength"]}}'
@@ -67,6 +96,15 @@ class TestHybridExtraction(unittest.TestCase):
                    {"role": "assistant", "content": '{"intent":"recommend","preferences":{"attributes":["PAC"]}}'}]
         self.assertEqual(self.extract("Ajoute aussi l'endurance.", '{"intent":"refine"}', history),
                          {"intent": "refine", "preferences": {"attributes": ["PAC", "Stamina"]}})
+
+    def test_foot_refinement_accepts_plural_and_strict_wording(self):
+        history = [{"role": "user", "content": "Un ailier gauche rapide."},
+                   {"role": "assistant", "content": '{"intent":"recommend","filters":{"position":"LW"},"preferences":{"attributes":["PAC"]}}'}]
+        for wording in ("Et uniquement des gauchers.", "Des gauchers exclusivement.", "Seulement des gauchers."):
+            self.assertEqual(self.extract(wording, '{"intent":"recommend"}', history),
+                             {"intent": "refine", "filters": {"foot": "Left"}})
+        self.assertEqual(self.extract("Je préfère des droitiers.", '{"intent":"out_of_scope"}', history),
+                         {"intent": "refine", "preferences": {"foot": "Right"}})
 
     def test_callback_in_dialogue(self):
         players = load_players()

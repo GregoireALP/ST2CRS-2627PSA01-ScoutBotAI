@@ -109,10 +109,12 @@ class TestApp(unittest.TestCase):
         self.assertTrue(app.session_state.turns[1]["players"].equals(original["players"]))
 
     def test_comparison_displays_two_players(self):
-        app = self.run_app(["Compare Hiroki Ito et William Saliba"],
+        app = self.run_app(["Compare Hiroki Ito et William Saliba sur les passes longues et la finition"],
                            [{"intent": "compare", "players": [{"name": "Hiroki Ito"}, {"name": "William Saliba"}]}])
         self.assertFalse(app.exception)
         self.assertEqual(list(app.table[0].value.columns), ["Hiroki Ito", "William Saliba"])
+        self.assertIn("Passes longues", app.table[0].value.index)
+        self.assertIn("Finition", app.table[0].value.index)
 
     def test_tactical_answer_keeps_sources_and_history(self):
         app = self.run_app(["Bonjour", "Comment jouer un pressing haut ?"], [])

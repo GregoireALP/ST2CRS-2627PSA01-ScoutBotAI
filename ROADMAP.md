@@ -70,11 +70,15 @@ Anaëlle confirmed the functionality in her manual review and requested final pr
 
 After approving the new visual presentation, Anaëlle requested complementary EA FC ratings on recommendation cards. We highlight the requested attributes and populate the position-specific rating group from our existing feature lists, independently of the ranking score. We verified striker, centre-back, central midfielder and goalkeeper cards in Chrome using the actual catalogue and recommender. This completes the final card presentation for step 10.
 
-All 31 targeted Streamlit and dialogue regression tests passed (44.574 s). Step 10 is technically complete and ready for the manual publication of the seven accumulated files.
+All 31 targeted Streamlit and dialogue regression tests passed (44.574 s). Step 10 is validated and published at `6100435`.
 
 ## Step 11 - Evaluation
 
-We will evaluate the integrated dialogue, including standalone greetings, thanks, farewells, capability questions, greetings combined with recruitment or tactical requests, and follow-up messages that preserve or refine the active search. We will also assess the relevance of recommendations, archetypes, and tactical citations.
+We completed the first functional campaign in Chrome with the real local models and catalogue. Anaëlle validated 35 scenarios (51 messages and 127 player results): 25 complete successes, seven partial successes and three failures, for 71.4% complete success. The initial mean end-to-end response time was about 54.6 s on CPU. The breakdown by feature is in README.
+
+We are correcting ten identified scenarios covering football vocabulary, club aliases, follow-up filters, factual player references, explicit comparison attributes, tactical objectives and contradictory bounds. We keep the trained models, ranking and similarity computations, GMM probabilities, tactical corpus and RAG retrieval parameters. The technical regression checks and actual-model checks are separate from the independent evaluation replay planned with Anaëlle. Step 11 remains in progress until we complete that replay and assess the results.
+
+The ten reported scenarios passed the targeted technical replay in the actual Streamlit browser using the local CPU models, including the recovered tactical sources. We also verified the additional wording variants, factual references and comparison priorities through automated tests. The next independent campaign remains to be run.
 
 ## Final code review and submission folder
 

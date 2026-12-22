@@ -298,7 +298,7 @@ def show_players(turn):
 def show_comparison(turn):
     table = turn["comparison"].copy()
     request = turn.get("comparison_search")
-    wanted = request.preferences.attributes or [] if request else []
+    wanted = turn.get("comparison_priorities", request.preferences.attributes or [] if request else [])
     attributes = list(dict.fromkeys([*wanted, *turn["comparison_attributes"]]))
     rows = ["Team", "Position", "Alternative positions", "Age", "Preferred foot", "market_value_ref_eur", "OVR", *attributes]
     labels = {"Team": "Club", "Position": "Poste principal", "Alternative positions": "Autres postes", "OVR": "Note EA FC",
@@ -547,7 +547,8 @@ if prompt:
                       "sources": result["sources"], "request": result["request"], "explanations": result["explanations"],
                       "reference_id": result["reference"].name if result["reference"] is not None else None,
                       "comparison": result["results"] if result["comparison_attributes"] else None,
-                      "comparison_attributes": result["comparison_attributes"], "comparison_search": result["comparison_search"]}
+                      "comparison_attributes": result["comparison_attributes"],
+                      "comparison_priorities": result["comparison_priorities"], "comparison_search": result["comparison_search"]}
     st.session_state.turns.append(assistant_turn)
     #redraw the page so that the answer and the sidebar show the updated search
     st.rerun()

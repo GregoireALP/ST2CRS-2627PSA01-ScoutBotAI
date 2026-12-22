@@ -1,5 +1,6 @@
 """Run a dialogue turn and keep the coach's active search and visible history."""
 
+import json
 import re
 from typing import Callable
 from functools import lru_cache
@@ -13,7 +14,8 @@ from src.criteria_schema import (CLUB_ALIASES, LEAGUE_ALIASES, PLAYER_ALIASES, C
                                  update_search, validate_catalogue, matches_play_style)
 from src.data.join_players import normalize_text
 from src.extraction_pilot import SYSTEM_PROMPT
-from src.extraction_hybrid import ATTRIBUTES, catalogue_mentions, numeric_filters, mentions, POSITIONS
+from src.extraction_hybrid import (ATTRIBUTES, FOOT_PATTERNS, STRICT_FOOT, POSITIONS, budget_bounds,
+                                   catalogue_mentions, hybrid_output, numeric_filters, mentions)
 from src.recommender import (GK_ATTRIBUTES, SUMMARY_ATTRIBUTES, compare_players,
                              recommend_players, similar_players, split_positions)
 from src.tactical_rag import POSITION_LABELS, load_cards, load_search_terms
@@ -70,6 +72,9 @@ LABELS = {
     "GK Diving": "plongeons", "GK Handling": "prises de balle", "GK Kicking": "jeu au pied",
     "GK Positioning": "placement du gardien", "GK Reflexes": "réflexes", "OVR": "note générale",
 }
+#a comparison or explicit rating question can use the names of the aggregate EA FC ratings
+RATING_ATTRIBUTES = {**ATTRIBUTES, "PAS": ATTRIBUTES["PAS"] + r"|passes?",
+                     "DEF": ATTRIBUTES["DEF"] + r"|defense", "PHY": ATTRIBUTES["PHY"] + r"|physique"}
 #descriptive proxies for qualities mentioned in the tactical cards
 TACTICAL_ATTRIBUTES = {
     "T01": ["GK Kicking"], "T02": ["Short Passing", "Long Passing", "Ball Control"],
@@ -85,7 +90,8 @@ def new_state():
     """Keep JSON extraction history separate from the conversation shown to the coach."""
     return {"messages": [], "history": [], "search": None, "pending": None,
             "pending_field": None, "compare_draft": None, "last_ids": [],
-            "comparison_ids": [], "search_text": "", "pending_text": "", "tactical_text": "",
+            "comparison_ids": [], "focus_id": None, "fact_question": "", "conflict_bounds": {},
+            "search_text": "", "pending_text": "", "tactical_text": "",
             "tactical_pending": False, "tactical_ids": [], "tactical_sources": []}
 
 
@@ -233,17 +239,17 @@ def recommendation_reply(results, request, profiles, reference=None, details=Non
     return "\n".join(lines)
 
 
-def comparison_summary(details, active_search=None, shortlist=None):
+def comparison_summary(details, active_search=None, shortlist=None, requested_attributes=None):
     """Summarise measured differences and recall the existing ranking when relevant."""
     first, second = details.iloc[0], details.iloc[1]
     sentences = []
     names = {row["player_id"]: row["Name"] if first["Name"] != second["Name"] else f"{row['Name']} ({row['Team']})"
              for _, row in details.iterrows()}
     leader = None
-    if shortlist:
+    if shortlist and not requested_attributes:
         leader = min(details["player_id"].tolist(), key=shortlist.index)
         sentences.append(f"{names[leader]} est le mieux placé des deux dans votre sélection précédente.")
-    attributes = list(active_search.preferences.attributes or []) if active_search else []
+    attributes = list(requested_attributes or (active_search.preferences.attributes or [] if active_search else []))
     if not attributes and (first["Position"] == "GK") == (second["Position"] == "GK"):
         common = ROLE_ATTRIBUTES[position_group(first["Position"])]
         attributes = [a for a in common if pd.notna(first[a]) and pd.notna(second[a])]
@@ -252,28 +258,33 @@ def comparison_summary(details, active_search=None, shortlist=None):
     extras = SUMMARY_ATTRIBUTES if first["Position"] != "GK" and second["Position"] != "GK" else []
     if active_search and active_search.filters.position == "ST":
         extras = ["SHO", "DRI", "PHY", "PAS", "PAC"]
-    if attributes and extras:
+    if attributes and extras and not requested_attributes:
         extras = [a for a in extras if a not in attributes and pd.notna(first[a]) and pd.notna(second[a])]
         if not active_search or active_search.filters.position != "ST":
             extras.sort(key=lambda a: abs(first[a] - second[a]), reverse=True)
         attributes = attributes + extras[:1]
     advantages = {}
-    compared_attributes = attributes[:3]
+    compared_attributes = attributes if requested_attributes else attributes[:3]
     for a in compared_attributes:
         if pd.notna(first[a]) and pd.notna(second[a]) and first[a] != second[a]:
             best, other = (first, second) if first[a] > second[a] else (second, first)
             advantages.setdefault(best["player_id"], []).append(f"{LABELS[a]} ({best[a]:.0f} contre {other[a]:.0f})")
+        elif requested_attributes:
+            if pd.notna(first[a]) and pd.notna(second[a]):
+                sentences.append(f"Même note en {LABELS[a]} ({first[a]:.0f}/100).")
+            else:
+                sentences.append(f"La note de {LABELS[a]} est manquante pour au moins un joueur.")
     previous = leader
     for player_id, qualities in advantages.items():
         name = "Il" if player_id == previous else names[player_id]
         sentences.append(f"{name} se distingue en " + " et en ".join(qualities) + ".")
         previous = player_id
     v1, v2 = first["market_value_ref_eur"], second["market_value_ref_eur"]
-    if pd.notna(v1) and pd.notna(v2) and v1 != v2:
+    if not requested_attributes and pd.notna(v1) and pd.notna(v2) and v1 != v2:
         best = first if v1 < v2 else second
         name = "Il" if best["player_id"] == previous else names[best["player_id"]]
         sentences.append(f"{name} est estimé moins cher ({format_value(best['market_value_ref_eur'])}).")
-    if active_search and active_search.preferences.foot and first["Preferred foot"] != second["Preferred foot"]:
+    if not requested_attributes and active_search and active_search.preferences.foot and first["Preferred foot"] != second["Preferred foot"]:
         for row in (first, second):
             if row["Preferred foot"] == active_search.preferences.foot:
                 sentences.append(f"{names[row['player_id']]} correspond à votre préférence de pied.")
@@ -321,10 +332,15 @@ def reference_ids(text, ids):
     if re.search(r"\b(?:deux|2) premiers\b", text):
         return ids[:2] if len(ids) >= 2 else []
     ranks = []
-    for index, pattern in enumerate(["premier|1er|1e", "deuxieme|second|2e|2eme", "troisieme|3e|3eme", "quatrieme|4e|4eme", "cinquieme|5e|5eme"], 1):
+    for index, pattern in enumerate(["premier(?! controle| appui| pas| metre)|premiere", "deuxieme|second", "troisieme",
+                                     "quatrieme", "cinquieme", "sixieme", "septieme", "huitieme", "neuvieme", "dixieme"], 1):
         for match in re.finditer(r"\b(?:" + pattern + r")\b", text):
             ranks.append((match.start(), index))
-    if not ranks or any(index > len(ids) for _, index in ranks):
+    for match in re.finditer(r"\b(\d+)(?:er|e|eme)\b", text):
+        ranks.append((match.start(), int(match[1])))
+    for match in re.finditer(r"\bdernier\b", text):
+        ranks.append((match.start(), len(ids) or 1))
+    if not ranks or any(not 1 <= index <= len(ids) for _, index in ranks):
         return []
     return list(dict.fromkeys(ids[index - 1] for _, index in sorted(ranks)))
 
@@ -368,6 +384,93 @@ def player_question(text, ids, players):
     value = format_value(best_value) if column == "market_value_ref_eur" else f"{best_value} ans" if column == "Age" else rating(best_value)
     verb = "ressort" if len(names) == 1 else "ressortent"
     return f"Parmi les joueurs évoqués, {' et '.join(names)} {verb} sur ce critère ({label} : {value})."
+
+
+def player_fact(text, displayed_ids, rank_ids, state, players, catalogue):
+    """Resolve a single previously displayed player and report the requested catalogue facts."""
+    selector = re.fullmatch(r"(?:le|la) (?:premier|premiere|deuxieme|second|troisieme|quatrieme|cinquieme|dernier|sixieme|septieme|huitieme|neuvieme|dixieme|\d+(?:er|e|eme)|moins cher|plus jeune)|(?:celui|celle) (?:du|de|d) .+",
+                            text)
+    pending = state.get("fact_question", "")
+    named = catalogue_mentions(text, catalogue[catalogue["player_id"].isin(displayed_ids)], "Name", PLAYER_ALIASES)
+    if pending and (selector or named and normalize_text(named[0]) == text):
+        question = pending
+    else:
+        question = text
+    if not selector and not rank_ids and question == text and not re.search(
+            r"\b(?:quel|quelle|quels|quelles|combien|peut il|est il|son pied fort|sa note|son age|son club|sa valeur)\b", text):
+        return None
+    columns = []
+    if re.search(r"\b(?:pied fort|quel pied|est il gaucher|est il droitier|il est gaucher|il est droitier)\b", question):
+        columns.append("Preferred foot")
+    if re.search(r"\b(?:quel age|son age|age a t il|combien d annees)\b", question):
+        columns.append("Age")
+    if re.search(r"\b(?:combien (?:coute|vaut)|quel (?:est son )?prix|sa valeur|son cout|son prix)\b", question):
+        columns.append("market_value_ref_eur")
+    if re.search(r"\b(?:autres? postes?|postes? secondaires?|peut il jouer|jouer ailleurs|quel est son poste|quels postes)\b", question):
+        columns.append("Alternative positions")
+    if re.search(r"\b(?:son club|quel club|ou joue t il)\b", question):
+        columns.append("Team")
+    if re.search(r"\bnote generale\b", question):
+        columns.append("OVR")
+    if re.search(r"\b(?:note|notes)\b", question):
+        columns.extend(mentions(question, RATING_ATTRIBUTES))
+    if selector and text == "le moins cher" and not columns:
+        columns.append("market_value_ref_eur")
+    if selector and text == "le plus jeune" and not columns:
+        columns.append("Age")
+    if not selector and not columns:
+        return None
+
+    candidates = rank_ids or displayed_ids
+    ordinal = re.search(r"\b(?:premier(?! controle| appui| pas| metre)|premiere|deuxieme|second|troisieme|quatrieme|cinquieme|sixieme|septieme|huitieme|neuvieme|dixieme|dernier|\d+(?:er|e|eme))\b", text)
+    if ordinal and not rank_ids:
+        return "Je n'ai pas de joueur à ce rang dans la dernière sélection. Lequel souhaitez-vous consulter ?", [], question
+    if named:
+        candidates = [i for i in candidates if players.loc[players["player_id"].eq(i), "Name"].iloc[0] in named]
+    club_selector = re.search(r"\b(?:celui|celle|le joueur) (?:du|de|d)\b", text)
+    if club_selector:
+        clubs = catalogue_mentions(text, catalogue[catalogue["player_id"].isin(candidates)], "Team", CLUB_ALIASES)
+        if len(clubs) != 1:
+            return "Pouvez-vous préciser le club du joueur ?", [], question
+        candidates = [i for i in candidates if players.loc[players["player_id"].eq(i), "Team"].iloc[0] == clubs[0]]
+    extreme = "market_value_ref_eur" if re.search(r"\ble moins cher\b", text) else "Age" if re.search(r"\ble plus jeune\b", text) else None
+    if extreme:
+        rows = players.set_index("player_id").loc[candidates].dropna(subset=[extreme])
+        if rows.empty:
+            return "Cette information est inconnue pour les joueurs évoqués.", [], question
+        candidates = rows.index[rows[extreme].eq(rows[extreme].min())].tolist()
+    if not (ordinal or named or club_selector or extreme) and state.get("focus_id") is not None:
+        candidates = [state["focus_id"]]
+    if len(candidates) != 1:
+        return "De quel joueur parlez-vous ? Indiquez son rang, son nom ou son club.", [], question
+
+    row = players.set_index("player_id").loc[candidates[0]]
+    name = row["Name"]
+    facts = []
+    for column in dict.fromkeys(columns):
+        if column == "Preferred foot":
+            facts.append(f"pied fort {FOOT.get(row[column], 'inconnu')}")
+        elif column == "Age":
+            facts.append(f"{row[column]} ans" if pd.notna(row[column]) else "âge non renseigné")
+        elif column == "market_value_ref_eur":
+            facts.append(f"valeur estimée {format_value(row[column])}")
+        elif column == "Team":
+            facts.append(f"club {row[column]}")
+        elif column == "Alternative positions":
+            alternatives = split_positions(row[column])
+            known = [row["Position"], *alternatives]
+            requested = mentions(question, POSITIONS)
+            if len(requested) == 1:
+                position = POSITIONS_FR.get(requested[0], requested[0])
+                facts.append(f"le catalogue indique le poste de {position}" if requested[0] in known else
+                             f"le poste de {position} n'est pas indiqué dans le catalogue")
+            else:
+                facts.append(f"poste principal {POSITIONS_FR[row['Position']]}" +
+                             (", postes secondaires " + ", ".join(POSITIONS_FR[p] for p in alternatives) if alternatives else ", aucun poste secondaire indiqué"))
+        else:
+            facts.append(f"{LABELS[column]} {rating(row[column])}")
+    reply = f"{name} : " + ", ".join(facts) + "." if facts else f"Vous avez sélectionné {name} ({row['Team']}). Que souhaitez-vous savoir sur lui ?"
+    return reply, candidates, ""
 
 
 def clarification_question(error, request, catalogue):
@@ -449,6 +552,37 @@ def explicit_exact_age(text):
     return None
 
 
+def incompatible_bounds(message):
+    """Detect incompatible explicit age or budget bounds before constructing the schema."""
+    ages = numeric_filters(message, False)
+    if "min_age" in ages and "max_age" in ages and ages["min_age"] > ages["max_age"]:
+        return "age_bounds", ages["min_age"], ages["max_age"]
+    budget = budget_bounds(message)
+    if "min" in budget and "max" in budget and budget["min"] > budget["max"]:
+        return "budget_bounds", budget["min"], budget["max"]
+    return None
+
+
+def without_conflicting_bounds(data, field):
+    """Keep the other criteria while the coach resolves the conflicting bounds."""
+    keys = ("min_age", "max_age") if field == "age_bounds" else ("max_budget_eur",)
+    for key in keys:
+        data.get("filters", {}).pop(key, None)
+    if data.get("clarify") in {"filters." + key for key in keys}:
+        data.pop("clarify")
+    return data
+
+
+def bounds_question(field, lower, upper):
+    if field == "age_bounds":
+        return (f"Les contraintes d'âge sont incompatibles : au minimum {lower} ans et au maximum {upper} ans. "
+                "Quelle borne d'âge souhaitez-vous modifier ?")
+    minimum = f"{lower:,} €".replace(",", " ")
+    maximum = f"{upper:,} €".replace(",", " ")
+    return (f"Les contraintes de budget sont incompatibles : au minimum {minimum} et au maximum {maximum}. "
+            "Quel budget maximum souhaitez-vous retenir ?")
+
+
 def merge_pending(draft, turn, field):
     """Complete an unfinished request, preserving its other conditions."""
     if turn.intent not in (draft.intent, "refine", "recommend"):
@@ -461,6 +595,10 @@ def merge_pending(draft, turn, field):
                 data.setdefault(section, {}).pop(key, None)
             else:
                 data.setdefault(section, {})[key] = value
+    if changes.get("filters", {}).get("foot"):
+        data.get("preferences", {}).pop("foot", None)
+    elif changes.get("preferences", {}).get("foot"):
+        data.get("filters", {}).pop("foot", None)
     if "players" in changes:
         refs = changes["players"] or []
         if draft.intent == "compare" and len(refs) == 1:
@@ -493,6 +631,29 @@ def tactical_vocabulary():
             for card in cards}
 
 
+def tactical_objective(text):
+    """Distinguish the coach's action from the opponent's tactical context."""
+    if re.search(r"\b(?:empecher|bloquer)\b.{0,45}\b(?:sortir|echapper)\b.{0,30}\b(?:pressing|pression)\b", text):
+        return ["T22"]
+    if re.search(r"\b(?:sortir|sortie|echapper|eviter|resister|dejouer|briser)\b.{0,45}\b(?:pressing|pression)\b|\bjeu sous pression\b", text):
+        return ["T28"]
+    attack = re.search(r"\b(?:attaquer|attaque|attaques|creer|exploiter|contourner|percer|casser|ouvrir|deborder|desequilibrer)\b", text)
+    if re.search(r"\b(?:defendre|empecher|contrer|eviter)\b.{0,55}\b(?:surnombre|inferiorite numerique|debordement)\b", text):
+        attack = None
+    if attack and re.search(r"\b(?:bloc bas|defense basse)\b", text):
+        return ["T12", "T05", "T29"]
+    if attack and re.search(r"\b(?:surnombre|superiorite numerique)\b", text) and re.search(r"\b(?:cotes?|couloirs?|ailes?|largeur)\b", text):
+        return ["T12", "T05", "T29"]
+    if re.search(r"\b(?:perte (?:de |du )?(?:balle|ballon)|perd(?:re|u|ons) (?:le|la) (?:ballon|balle))\b", text):
+        if re.search(r"\b(?:reagir|reaction|apres|juste|transition|que faire)\b", text):
+            return ["T25", "T26"]
+    if re.search(r"\b(?:appels?|courses?|deplacements?|espace)\b.{0,40}\b(?:dans le dos|derriere la defense|profondeur)\b", text):
+        if re.search(r"\b(?:defendre|gerer|contrer|empecher|proteger|couvrir)\b", text):
+            return ["T03"]
+        return ["T16"]
+    return []
+
+
 def topic_ids(text):
     """Identify explicit corpus topics using the existing search vocabulary."""
     topics = {card_id for card_id, terms in tactical_vocabulary().items()
@@ -502,6 +663,10 @@ def topic_ids(text):
         #both formations cover a back three; the coach may not have chosen either yet
         formations = topics & {"T19", "T20"}
         topics.update(formations or {"T19", "T20"})
+    objective = tactical_objective(text)
+    if objective:
+        topics = set(objective) | {card for card, formation in FORMATIONS.items()
+                                   if re.search(r"\b" + re.escape(normalize_text(formation)) + r"\b", text)}
     return topics
 
 
@@ -599,6 +764,9 @@ def formation_advice(row, formations, position, archetypes):
         role = FORMATION_ROLES[card].get(group)
         if card == "T18" and role_position == "CAM":
             role = "en numéro dix pour relier les lignes"
+        if role and group == "Wide attackers" and role_position in ("LW", "LM", "RW", "RM"):
+            side = "gauche" if role_position in ("LW", "LM") else "droit"
+            role = role.replace("sur un côté", f"sur le côté {side}")
         if role:
             lines.append(f"En {FORMATIONS[card]}, vous pourriez le tester {role}.")
     if group == "Goalkeepers":
@@ -633,9 +801,9 @@ def tactical_reply(query, subject, ids, players, retrieve, contextual=False, arc
     if retrieve is None and previous_sources is None:
         return TACTICAL, []
     text = normalize_text(subject)
-    if re.search(r"\b(?:arbitrage|hors jeu|regle du|reglement|score|vainqueur|resultat|blessure|nutrition|salaire|contrat)\b", text):
-        return NO_PASSAGE, []
     topics = topic_ids(text)
+    if re.search(r"\b(?:arbitrage|regle du|reglement|score|vainqueur|resultat|blessure|nutrition|salaire|contrat)\b", text) or ("hors jeu" in text and "T16" not in topics):
+        return NO_PASSAGE, []
     if not topics:
         return NO_PASSAGE, []
     if previous_sources is not None:
@@ -657,9 +825,33 @@ def tactical_reply(query, subject, ids, players, retrieve, contextual=False, arc
         positions = players.loc[players["player_id"].isin(ids), "Position"]
         if not positions.isin(["LB", "RB", "LM", "RM"]).any():
             sources = [p for p in sources if p["id"] != "T07"]
+    #reformulate a missing explicit topic using the existing card vocabulary, with identical retrieval settings
+    objectives = tactical_objective(text)
+    desired = list(dict.fromkeys([*objectives, *(card for card in FORMATIONS if card in specified)]))
+    if previous_sources is None and desired:
+        cards = {card["id"]: card for card in load_cards()}
+        for target in desired:
+            if target in {source["id"] for source in sources}:
+                continue
+            card = cards[target]
+            canonical = card["title"] + ". " + "; ".join(tactical_vocabulary()[target])
+            try:
+                passages = retrieve(canonical)
+            except (OSError, RuntimeError, ImportError, ValueError):
+                continue
+            sources.extend(p for p in passages if p["id"] == target)
+    if objectives:
+        sources.sort(key=lambda source: desired.index(source["id"]) if source["id"] in desired else len(desired))
     if not sources:
+        if desired:
+            titles = ", ".join(card["title"] for card in load_cards() if card["id"] in desired)
+            return (f"Je n'ai pas trouvé de fiche suffisamment pertinente sur {titles}. "
+                    "Pouvez-vous préciser la situation de jeu ou le rôle du joueur concerné ?"), []
         return NO_PASSAGE, []
     lines = [p["passage"] for p in sources]
+    if objectives == ["T12", "T05", "T29"] and {"T12", "T05"}.issubset({source["id"] for source in sources}):
+        lines.insert(0, "Pour créer une solution supplémentaire sur un côté, coordonnez la présence de l'ailier "
+                        "avec le dédoublement du latéral afin de proposer deux options dans le couloir.")
     if ids:
         rows = players.set_index("player_id").loc[ids]
         formations = [p["id"] for p in sources if p["id"] in FORMATION_ROLES]
@@ -692,7 +884,8 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
     """Answer one turn in place and expose the data needed by the interface."""
     result = dict(reply=NOT_UNDERSTOOD, request=None, results=None, clarify=None,
                   player_ids=[], player_details=None, archetypes={}, radar=None, sources=[],
-                  display_reply=None, explanations={}, reference=None, comparison_attributes=[], comparison_search=None)
+                  display_reply=None, explanations={}, reference=None, comparison_attributes=[],
+                  comparison_priorities=[], comparison_search=None)
 
     def finish(reply):
         reply = reply.replace("—", "-").replace("–", "-")
@@ -700,6 +893,15 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
         result["display_reply"] = (result["display_reply"] or reply).replace("—", "-").replace("–", "-")
         state["history"].extend([{"role": "user", "content": message}, {"role": "assistant", "content": reply}])
         return result
+
+    def save_conflict(field, lower, upper, safe_draft):
+        state["pending"] = safe_draft
+        state["pending_field"] = field
+        state["pending_text"] = message
+        state["conflict_bounds"] = {"min": lower, "max": upper}
+        state["compare_draft"] = None
+        result["clarify"] = field
+        return finish(bounds_question(field, lower, upper))
 
     if not isinstance(message, str) or not message.strip() or not isinstance(top_k, int) or top_k < 1:
         result["reply"] = "Écrivez une demande de recrutement ou une question tactique."
@@ -713,6 +915,9 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
         #an explicit reset starts a new search even if the new criteria are incomplete
         state["search"] = state["pending"] = state["pending_field"] = state["compare_draft"] = None
         state["last_ids"] = state["comparison_ids"] = []
+        state["focus_id"] = None
+        state["fact_question"] = ""
+        state["conflict_bounds"] = {}
         state["messages"] = []
         state["search_text"] = state["pending_text"] = state["tactical_text"] = ""
         state["tactical_pending"] = False
@@ -724,16 +929,27 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
     similar = re.search(r"\b(?:similaire|similaires|ressemble|ressemblant|profil proche)\b", text)
     displayed_ids = (state["last_ids"] or state["comparison_ids"]) if compare or similar else (state["comparison_ids"] or state["last_ids"])
     ids = reference_ids(text, displayed_ids)
-    if (compare or similar) and not ids and re.search(r"\b(?:premier|premiers|deuxieme|second|troisieme|quatrieme|cinquieme|1er|2e|3e|4e|5e)\b", text):
+    if (compare or similar) and not ids and re.search(r"\b(?:premier|premiere|premiers|deuxieme|second|troisieme|quatrieme|cinquieme|dernier|sixieme|septieme|huitieme|neuvieme|dixieme|\d+(?:er|e|eme))\b", text):
         result["clarify"] = "players"
         return finish("Je n'ai pas de joueur à cette position dans la dernière liste. Pouvez-vous préciser son nom ?")
     contextual = bool(re.search(r"\b(?:lequel|laquelle|lesquels|ces joueurs|ces profils|parmi eux|parmi ces|le meilleur)\b", text)) or bool(ids)
     tactical = bool(re.search(r"\b(?:comment|pourquoi|quel role|quel systeme|quelle formation|tactique|lequel|laquelle|lesquels|quelle difference|que penses tu)\b", text)) and not compare and not similar
-    recruitment = bool(re.search(r"\b(?:je cherche|je recherche|je veux recruter|trouve moi|recommande moi)\b", text))
+    recruitment = bool(re.search(r"\b(?:je cherche|je recherche|je veux (?:recruter|un|une|des)|trouve moi|recommande moi)\b", text))
     general_tactical_question = bool(re.search(r"^(?:quel|quelle|quels|quelles|comment)\b", text) and re.search(r"\b(?:formation|systeme|tactique|pressing|bloc|transition)\b", text))
     mixed = re.split(r"(?:[.!?;]\s*|\s+et\s+)(?=(?:explique|comment|quel role|quelle tactique)\b)", message, maxsplit=1, flags=re.IGNORECASE)
     extraction_message = mixed[0].strip()
     topics = topic_ids(text)
+    if not compare and not similar and not recruitment and draft is None and not (topics & set(FORMATIONS)):
+        fact = player_fact(text, displayed_ids, ids, state, players, catalogue)
+        if fact is not None:
+            reply, selected, pending_fact = fact
+            state["fact_question"] = pending_fact
+            if selected:
+                state["focus_id"] = selected[0]
+                attach_players(result, selected, players, archetypes)
+            else:
+                result["clarify"] = "players"
+            return finish(reply)
     selection = tactical_selection(text, topics)
     tactical_follow_up = bool(topics and (state["tactical_text"] or state["tactical_pending"]) and
                              (selection or re.match(r"^(?:et|mais|plutot|plus precisement|dans ce|pour ce)\b", text)
@@ -741,10 +957,43 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
                               or state["tactical_pending"] and topics.intersection(source["id"] for source in state["tactical_sources"])))
     if (state["tactical_pending"] or state["tactical_text"]) and topics and not re.search(r"\b(?:cherche|recrute|recrutement|budget|millions)\b", text):
         tactical = True
+    conflict = incompatible_bounds(message)
+    if conflict and not (compare or tactical and not recruitment):
+        bound_field, lower, upper = conflict
+        #parse the other explicit criteria with the existing hybrid vocabulary, without validating incompatible bounds
+        history = [] if independent or state["search"] is None else state["messages"][-12:]
+        parsed = json.loads(hybrid_output([*history, {"role": "user", "content": message}], "{}", catalogue, use_model=False))
+        safe = without_conflicting_bounds(parsed, bound_field)
+        if safe["intent"] == "refine" and state["search"] is not None:
+            base = CriteriaRequest.model_validate(without_conflicting_bounds(state["search"].model_dump(exclude_unset=True), bound_field))
+            turn = CriteriaRequest.model_validate(safe)
+            safe_draft = merge_pending(base, turn, None)
+        else:
+            safe["intent"] = "recommend" if safe["intent"] not in ("recommend", "similar") else safe["intent"]
+            safe_draft = CriteriaRequest.model_validate(safe)
+        return save_conflict(bound_field, lower, upper, safe_draft)
     if draft is not None and field == "filters.max_budget_eur" and re.fullmatch(r"\d+(?:[,.]\d+)?", message.strip()):
         return finish("Précisez l'unité du budget, par exemple 15 millions d'euros.")
     try:
-        request = exact_clarification(message, text, draft, field, catalogue)
+        request = None
+        if draft is not None and field in ("age_bounds", "budget_bounds") and not tactical:
+            values = numeric_filters(message, True)
+            keys = ("min_age", "max_age") if field == "age_bounds" else ("max_budget_eur",)
+            values = {key: value for key, value in values.items() if key in keys}
+            previous = state["conflict_bounds"]
+            if not values and re.search(r"\b(?:peu importe|sans limite|aucune contrainte)\b", text):
+                values = dict.fromkeys(keys)
+            elif not values and re.search(r"\b(?:garde|conserve|retiens|maintiens)\b", text):
+                if field == "age_bounds" and re.search(r"\b(?:minimum|borne basse)\b", text):
+                    values = {"min_age": previous["min"]}
+                elif re.search(r"\b(?:maximum|plafond|borne haute)\b", text):
+                    values = {keys[-1]: previous["max"]}
+            if not values:
+                result["clarify"] = field
+                return finish(bounds_question(field, previous["min"], previous["max"]))
+            request = CriteriaRequest.model_validate({"intent": "refine", "filters": values})
+        if request is None:
+            request = exact_clarification(message, text, draft, field, catalogue)
         if draft is not None and field and "." in field and re.fullmatch(r"(?:peu importe(?: le pied| le poste| le club| le championnat| l age)?|n importe lequel|sans limite(?: de budget| d age)?|budget libre|aucune preference|aucune contrainte)", text):
             section, key = field.split(".", 1)
             request = CriteriaRequest.model_validate({"intent": "refine", section: {key: None}})
@@ -760,7 +1009,7 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
         elif request is None and similar and len(ids) == 1:
             ref = references_from_ids(ids, players)[0]
             extraction_message = f"Profil similaire à {ref.name} ({ref.club}). {extraction_message}"
-        elif request is None and not recruitment and len(mixed) == 1 and (general_tactical_question or tactical and (topics or contextual or state["tactical_pending"] or state["tactical_text"])):
+        elif request is None and not recruitment and len(mixed) == 1 and (general_tactical_question or tactical_objective(text) and re.match(r"^(?:comment|que|quel|quelle)\b", text) or tactical and (topics or contextual or state["tactical_pending"] or state["tactical_text"])):
             request = CriteriaRequest(intent="tactical_advice")
         if request is None:
             if draft is not None and field in ("filters.min_age", "filters.max_age") and re.fullmatch(r"\d{1,2}(?: ans)?", text):
@@ -815,12 +1064,14 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
                 request = CriteriaRequest.model_validate({**request.model_dump(exclude_unset=True), "intent": "refine"})
             if request.intent in ("recommend", "refine", "similar"):
                 #explicit mandatory foot wording takes precedence over unrelated preference cues
-                feet = mentions(text, {"Left": r"gaucher|pied gauche", "Right": r"droitier|pied droit"})
-                strict = re.search(r"\b(?:obligatoirement|imperativement|exclusivement|uniquement|doit etre)\b.{0,30}\b(?:gaucher|droitier|pied gauche|pied droit)\b|\b(?:gaucher|droitier|pied gauche|pied droit)\b.{0,15}\b(?:obligatoire|imperatif|exige)\b", text)
-                if len(feet) == 1 and strict and request.clarify not in ("filters.foot", "preferences.foot"):
+                feet = mentions(text, FOOT_PATTERNS)
+                strict = re.search(STRICT_FOOT, text)
+                if len(feet) == 1 and strict:
                     data = request.model_dump(exclude_unset=True)
                     data.setdefault("filters", {})["foot"] = feet[0]
                     data.get("preferences", {}).pop("foot", None)
+                    if data.get("clarify") in ("filters.foot", "preferences.foot"):
+                        data.pop("clarify")
                     request = CriteriaRequest.model_validate(data)
                 age_fields = qualitative_age_fields(text)
                 if request.filters.min_age is None and request.filters.max_age is None:
@@ -896,9 +1147,11 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
         if result["sources"]:
             state["tactical_text"] = subject
         state["tactical_ids"] = selected
+        if len(selected) == 1:
+            state["focus_id"] = selected[0]
         #retain both options when the coach subsequently selects one of them
         state["tactical_sources"] = list({source["id"]: source for source in previous + result["sources"]}.values())
-        state["tactical_pending"] = reply == NO_PASSAGE or bool(result["sources"] and back_three(normalize_text(subject)) and not re.search(r"\b(?:3 5 2|3 4 3)\b", normalize_text(subject)))
+        state["tactical_pending"] = reply.startswith("Je n'ai pas trouvé de fiche suffisamment pertinente") or bool(result["sources"] and back_three(normalize_text(subject)) and not re.search(r"\b(?:3 5 2|3 4 3)\b", normalize_text(subject)))
         attach_players(result, selected, players, archetypes)
         return finish(reply)
 
@@ -907,6 +1160,15 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
     try:
         if draft is not None and recruitment and request.intent == "recommend" and (draft.intent != "recommend" or draft.filters.position and request.filters.position and draft.filters.position != request.filters.position):
             draft = None
+        base = draft if draft is not None else state["search"] if request.intent == "refine" else None
+        if base is not None:
+            ages = base.filters.model_dump(exclude_none=True)
+            ages.update(request.filters.model_dump(exclude_unset=True))
+            lower, upper = ages.get("min_age"), ages.get("max_age")
+            if lower is not None and upper is not None and lower > upper:
+                safe_base = CriteriaRequest.model_validate(without_conflicting_bounds(base.model_dump(exclude_unset=True), "age_bounds"))
+                safe_turn = CriteriaRequest.model_validate(without_conflicting_bounds(request.model_dump(exclude_unset=True), "age_bounds"))
+                return save_conflict("age_bounds", lower, upper, merge_pending(safe_base, safe_turn, None))
         if draft is not None:
             candidate = merge_pending(draft, request, field)
             #a preference is optional: asking the same question again would block the coach
@@ -952,6 +1214,8 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
     if checked.intent == "compare":
         results = compare_players(player_ids, players)
         state["comparison_ids"] = player_ids
+        comparison_text = " ".join([state["pending_text"] if draft is not None else "", message])
+        requested_attributes = mentions(normalize_text(comparison_text), RATING_ATTRIBUTES)
     else:
         results = (recommend_players(checked, players, top_k) if checked.intent == "recommend"
                    else similar_players(checked, player_ids[0], players, top_k))
@@ -968,6 +1232,9 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
             state["search_text"] = message
             state["tactical_text"] = ""
     state["pending"] = state["pending_field"] = state["compare_draft"] = None
+    state["focus_id"] = None
+    state["fact_question"] = ""
+    state["conflict_bounds"] = {}
     state["pending_text"] = ""
     state["tactical_pending"] = False
     state["tactical_ids"] = []
@@ -981,18 +1248,15 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
     details = result["player_details"]
     if checked.intent == "compare":
         attrs = list(GK_ATTRIBUTES if details["Position"].eq("GK").all() else SUMMARY_ATTRIBUTES)
-        if state["search"] and set(player_ids).issubset(state["last_ids"]):
-            for attribute in state["search"].preferences.attributes or []:
-                if attribute not in attrs:
-                    results.loc[attribute] = details[attribute].tolist()
-                    attrs.append(attribute)
         active = state["search"] if set(player_ids).issubset(state["last_ids"]) else None
-        conclusion, relevant = comparison_summary(details, active, state["last_ids"] if active else None)
-        for attribute in relevant:
+        priorities = requested_attributes or (active.preferences.attributes or [] if active else [])
+        conclusion, relevant = comparison_summary(details, active, state["last_ids"] if active else None, requested_attributes)
+        for attribute in dict.fromkeys([*priorities, *relevant]):
             if attribute not in results.index:
                 results.loc[attribute] = details[attribute].tolist()
-        attrs = list(dict.fromkeys([*relevant, *attrs]))
+        attrs = list(dict.fromkeys([*priorities, *relevant, *attrs]))
         result["comparison_attributes"] = attrs
+        result["comparison_priorities"] = priorities
         result["comparison_search"] = active
         result["display_reply"] = conclusion
         reply = compare_reply(results, result["archetypes"], player_ids, attrs) + "\n\n" + conclusion

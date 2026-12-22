@@ -12,7 +12,29 @@ from src.data.join_players import normalize_text
 PLAYERS_PATH = Path(__file__).resolve().parents[1] / "data" / "processed" / "players.parquet"
 CATALOGUE_COLUMNS = ["player_id", "Name", "Team", "League", "play style"]
 SEARCH_INTENTS = ("recommend", "similar")
-CLUB_ALIASES = {"psg": "Paris SG", "lazio": "Latium"}
+CLUB_ALIASES = {
+    "psg": "Paris SG", "paris saint germain": "Paris SG",
+    "bayern": "FC Bayern München", "bayern munich": "FC Bayern München",
+    "bayern munchen": "FC Bayern München", "fc bayern": "FC Bayern München",
+    "fc bayern munich": "FC Bayern München", "barca": "FC Barcelona",
+    "barcelone": "FC Barcelona", "fc barcelone": "FC Barcelona",
+    "dortmund": "Borussia Dortmund", "bayer leverkusen": "Leverkusen",
+    "manchester united": "Man Utd", "man united": "Man Utd",
+    "newcastle united": "Newcastle Utd", "tottenham": "Spurs", "tottenham hotspur": "Spurs",
+    "lazio": "Latium", "ac milan": "Milano FC", "milan ac": "Milano FC",
+    "inter milan": "Lombardia FC", "inter de milan": "Lombardia FC",
+    "atalanta": "Bergamo Calcio", "atalanta bergame": "Bergamo Calcio",
+    "napoli": "SSC Napoli", "naples": "SSC Napoli",
+    "atletico madrid": "Atlético de Madrid", "olympique lyonnais": "OL",
+    "olympique de marseille": "OM", "lille": "LOSC Lille", "rennes": "Stade Rennais FC",
+}
+AMBIGUOUS_CLUB_ALIASES = {
+    "manchester": ("Man Utd", "Manchester City"),
+    "milan": ("Milano FC", "Lombardia FC"),
+    "inter": ("Lombardia FC", "Inter Miami CF"),
+    "fcb": ("FC Barcelona", "FC Bayern München"),
+    "real": ("Real Madrid", "Real Sociedad", "Real Betis", "Real Salt Lake"),
+}
 LEAGUE_ALIASES = {"ligue 1": "Ligue 1 McDonald's", "la liga": "LALIGA EA SPORTS", "serie a": "Serie A Enilive"}
 PLAYER_ALIASES = {
     "vinicius junior": "Vini Jr.",
@@ -270,6 +292,11 @@ def update_search(active: CriteriaRequest | None, turn: CriteriaRequest) -> Crit
                 values.pop(field, None)
             else:
                 values[field] = value
+    #a newly required foot replaces the soft preference for that same criterion
+    if changes.get("filters", {}).get("foot"):
+        data.get("preferences", {}).pop("foot", None)
+    elif changes.get("preferences", {}).get("foot"):
+        data.get("filters", {}).pop("foot", None)
 
     if "players" in changes:
         if turn.players is None:

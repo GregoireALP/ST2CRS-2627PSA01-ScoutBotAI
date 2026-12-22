@@ -3,8 +3,10 @@ import unittest
 import pandas as pd
 
 from src.criteria_schema import CriteriaRequest, load_catalogue
-from src.dialogue import DATA_NOTES, VALUE_NOTE, NOT_UNDERSTOOD, OUT_OF_SCOPE, TACTICAL, NO_RESULT, INCONSISTENT, NO_PASSAGE, answer, new_state, tactical_reply, recommendation_explanations
+from src.dialogue import DATA_NOTES, VALUE_NOTE, NOT_UNDERSTOOD, OUT_OF_SCOPE, TACTICAL, NO_RESULT, NO_PASSAGE, answer, new_state, tactical_reply, recommendation_explanations, topic_ids
+from src.data.join_players import normalize_text
 from src.extraction_pilot import SYSTEM_PROMPT
+from src.extraction_hybrid import hybrid_output
 from src.archetypes import load_archetypes
 from src.recommender import load_players, recommend_players
 from src.tactical_rag import load_cards
@@ -115,6 +117,39 @@ class TestDialogue(unittest.TestCase):
         self.assertEqual([source["id"] for source in sources], ["T18"])
         self.assertNotIn("3-4-3", advice)
 
+    def test_tactical_objectives_and_formation_reformulation_with_real_rag(self):
+        from src.tactical_rag import retrieve
+
+        scenarios = [
+            ("Comment réagir juste après une perte de balle ?", {"T25", "T26"}),
+            ("Quelle réaction adopter après avoir perdu le ballon ?", {"T25", "T26"}),
+            ("Comment créer un surnombre sur les côtés face à un bloc bas ?", {"T12", "T05", "T29"}),
+            ("Comment attaquer une défense basse en utilisant la largeur ?", {"T12", "T05", "T29"}),
+            ("Comment une équipe peut-elle exploiter les appels dans le dos de la défense ?", {"T16"}),
+            ("Comment coordonner les courses en profondeur ?", {"T16"}),
+            ("Comment sortir d'un pressing haut ?", {"T28"}),
+        ]
+        for question, expected in scenarios:
+            with self.subTest(question=question):
+                result = answer(question, new_state(), ScriptedExtractor([]), self.players, self.catalogue, retrieve=retrieve)
+                self.assertEqual({source["id"] for source in result["sources"]}, expected)
+                for source in result["sources"]:
+                    self.assertIn(source["passage"], result["reply"])
+                    self.assertNotIn(source["url"], result["reply"])
+        self.assertEqual(topic_ids(normalize_text("Comment jouer en bloc bas ?")), {"T24"})
+        self.assertFalse(topic_ids(normalize_text("Comment défendre en infériorité numérique sur les côtés ?")) & {"T12", "T05", "T29"})
+        self.assertFalse(topic_ids(normalize_text("Comment empêcher l'adversaire de créer un surnombre sur les côtés ?")) & {"T12", "T05", "T29"})
+        state = new_state()
+        extract = ScriptedExtractor([{"intent": "compare", "players": [{"name": "Bukayo Saka"}, {"name": "Phil Foden"}]}])
+        compared = answer("Compare Bukayo Saka et Phil Foden.", state, extract, self.players, self.catalogue)
+        for question, source in [("Comment utiliser le premier dans un 4-2-3-1 ?", "T18"), ("Et dans un 4-4-2 ?", "T21")]:
+            result = answer(question, state, extract, self.players, self.catalogue, archetypes=self.archetypes, retrieve=retrieve)
+            self.assertEqual(result["player_ids"], compared["player_ids"][:1])
+            self.assertEqual([item["id"] for item in result["sources"]], [source])
+            self.assertIn("Bukayo Saka", result["reply"])
+            self.assertIn("pied gauche", result["reply"])
+        self.assertEqual(len(extract.prompts), 1)
+
     def test_recommend_then_refine_then_remove_a_filter(self):
         results, state, _ = self.run_dialogue([
             ("Je cherche un défenseur central, 35 millions maximum",
@@ -206,8 +241,118 @@ class TestDialogue(unittest.TestCase):
             ("Un attaquant de plus de 25 ans", {"intent": "recommend", "filters": {"position": "ST", "min_age": 25}}),
             ("Moins de 20 ans", {"intent": "refine", "filters": {"max_age": 20}}),
         ])
-        self.assertEqual(results[1]["reply"], INCONSISTENT)
+        self.assertIn("contraintes d'âge sont incompatibles", results[1]["reply"])
         self.assertIsNone(state["search"].filters.max_age)
+        self.assertIsNone(results[1]["results"])
+
+    def test_recommendation_aliases_and_foot_refinement(self):
+        def extract(messages):
+            return hybrid_output(messages, "{}", self.catalogue, use_model=False)
+
+        for question, position, attribute in [
+            ("Je veux un avant-centre âgé d'au moins 30 ans, bon de la tête, à 25 millions maximum.", "ST", "Heading Accuracy"),
+            ("Je cherche un joueur du Bayern Munich, défenseur central, sans limite de budget, bon dans les interceptions.", "CB", "Interceptions"),
+        ]:
+            result = answer(question, new_state(), extract, self.players, self.catalogue)
+            self.assertEqual(result["request"].filters.position, position)
+            self.assertTrue(result["player_ids"])
+            self.assertEqual(result["request"].preferences.attributes, [attribute])
+            self.assertTrue(all(any(a["attribute"] == attribute and a["requested"] for a in info["attribute_ratings"])
+                                for info in result["explanations"].values()))
+            if position == "ST":
+                self.assertTrue(result["results"]["Age"].ge(30).all())
+                self.assertTrue(result["results"]["market_value_ref_eur"].dropna().le(25000000).all())
+            else:
+                self.assertTrue(result["results"]["Team"].eq("FC Bayern München").all())
+                self.assertIsNone(result["request"].filters.max_budget_eur)
+        state = new_state()
+        def turn(question):
+            return answer(question, state, extract, self.players, self.catalogue)
+        turn("Je cherche un ailier gauche de moins de 28 ans à 45 millions maximum, bon en dribble.")
+        turn("Finalement, 25 millions maximum.")
+        strict = turn("Et uniquement des gauchers.")
+        self.assertEqual(state["search"].filters.position, "LW")
+        self.assertEqual(state["search"].filters.max_age, 27)
+        self.assertEqual(state["search"].filters.max_budget_eur, 25000000)
+        self.assertEqual(state["search"].preferences.attributes, ["Dribbling"])
+        self.assertTrue(strict["results"]["Preferred foot"].eq("Left").all())
+        turn("Je préfère un gaucher.")
+        self.assertIsNone(state["search"].filters.foot)
+        self.assertEqual(state["search"].preferences.foot, "Left")
+
+    def test_factual_rank_references_keep_the_search(self):
+        state = new_state()
+        extract = ScriptedExtractor([{"intent": "recommend", "filters": {"position": "CDM", "max_budget_eur": 30000000},
+                                       "preferences": {"attributes": ["Interceptions"]}}])
+        first = answer("Je cherche un milieu défensif à 30 millions maximum, bon en interceptions.", state, extract, self.players, self.catalogue)
+        def turn(question):
+            return answer(question, state, extract, self.players, self.catalogue)
+        self.assertEqual(turn("Quel est son pied fort ?")["clarify"], "players")
+        chosen = first["player_details"].iloc[1]
+        result = turn("Le deuxième, quel est son pied fort ?")
+        self.assertIn(chosen["Name"], result["reply"])
+        self.assertIn("droit" if chosen["Preferred foot"] == "Right" else "gauche", result["reply"])
+        self.assertEqual(result["player_ids"], [int(chosen["player_id"])])
+        self.assertIn(f"{chosen['Finishing']:.0f}/100", turn("Quelle est sa note de finition ?")["reply"])
+        self.assertIn(chosen["Name"], turn("Combien coûte-t-il ?")["reply"])
+        self.assertIn("postes secondaires", turn("Peut-il jouer à un autre poste ?")["reply"])
+        self.assertEqual(turn("Le 6e, quel est son pied fort ?")["clarify"], "players")
+        self.assertEqual(turn("Le dernier.")["player_ids"], [first["player_ids"][-1]])
+        self.assertIn(first["player_details"].iloc[-1]["Name"], turn("Quel est son pied fort ?")["reply"])
+        self.assertEqual(turn("Le premier.")["player_ids"], [first["player_ids"][0]])
+        for wording, column in [("Le moins cher.", "market_value_ref_eur"), ("Le plus jeune.", "Age")]:
+            rows = first["player_details"].dropna(subset=[column])
+            best = rows.loc[rows[column].eq(rows[column].min()), "player_id"].tolist()
+            selected = turn(wording)
+            if len(best) == 1:
+                self.assertEqual(selected["player_ids"], best)
+            else:
+                self.assertEqual(selected["clarify"], "players")
+        self.assertEqual(state["last_ids"], first["player_ids"])
+        self.assertEqual(len(extract.prompts), 1)
+
+    def test_explicit_comparison_priorities_and_club_reference(self):
+        state = new_state()
+        extract = ScriptedExtractor([
+            {"intent": "compare", "players": [{"name": "Erling Haaland"}, {"name": "Kylian Mbappé"}]},
+            {"intent": "compare", "players": [{"name": "Hiroki Ito"}, {"name": "William Saliba"}]},
+        ])
+        result = answer("Compare Erling Haaland et Kylian Mbappé sur la finition et la vitesse.", state, extract, self.players, self.catalogue)
+        self.assertEqual(result["comparison_priorities"], ["Finishing", "PAC"])
+        self.assertEqual(result["comparison_attributes"][:2], ["Finishing", "PAC"])
+        self.assertEqual(result["results"].loc["Finishing"].tolist(), result["player_details"]["Finishing"].tolist())
+        self.assertIn("finition", result["display_reply"])
+        self.assertIn("vitesse", result["display_reply"])
+        result = answer("Compare Hiroki Ito et William Saliba sur la passe, les passes courtes, les passes longues, la défense, les interceptions et la vitesse de pointe.",
+                        state, extract, self.players, self.catalogue)
+        self.assertEqual(result["comparison_priorities"], ["PAS", "Short Passing", "Long Passing", "DEF", "Interceptions", "Sprint Speed"])
+        for phrase in ("passe (", "passes courtes", "passes longues", "défense (", "interceptions", "vitesse de pointe"):
+            self.assertIn(phrase, result["display_reply"])
+        fact = answer("Celui du Bayern, quel est son pied fort ?", state, extract, self.players, self.catalogue)
+        self.assertIn("Hiroki Ito", fact["reply"])
+        self.assertIn("gauche", fact["reply"])
+        self.assertEqual(len(extract.prompts), 2)
+
+    def test_explicit_incompatible_age_and_budget_bounds(self):
+        for question, field, correction, position in [
+            ("Je veux un défenseur central, mais il doit avoir moins de 20 ans et au moins 32 ans.", "age_bounds", "Je garde le minimum.", "CB"),
+            ("Un milieu central à au moins 40 millions et moins de 20 millions.", "budget_bounds", "20 millions maximum.", "CM"),
+        ]:
+            state = new_state()
+            extract = ScriptedExtractor([])
+            result = answer(question, state, extract, self.players, self.catalogue)
+            self.assertIsNone(result["results"])
+            self.assertEqual(result["clarify"], field)
+            self.assertIn("incompatibles", result["reply"])
+            self.assertEqual(state["pending"].filters.position, position)
+            corrected = answer(correction, state, extract, self.players, self.catalogue)
+            self.assertEqual(corrected["request"].filters.position, position)
+            self.assertIsNone(state["pending_field"])
+            if field == "age_bounds":
+                self.assertEqual(corrected["request"].filters.min_age, 32)
+            else:
+                self.assertEqual(corrected["request"].filters.max_budget_eur, 20000000)
+            self.assertEqual(len(extract.prompts), 0)
 
     def test_invalid_json_other_intents_and_empty_result(self):
         state = new_state()

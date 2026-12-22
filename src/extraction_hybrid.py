@@ -9,7 +9,7 @@ from unidecode import unidecode
 from pydantic import ValidationError
 
 from src.criteria_schema import (
-    CLUB_ALIASES, LEAGUE_ALIASES, PLAYER_ALIASES, ClarificationNeeded,
+    AMBIGUOUS_CLUB_ALIASES, CLUB_ALIASES, LEAGUE_ALIASES, PLAYER_ALIASES, ClarificationNeeded,
     CriteriaRequest, Intent, missing_information, split_play_styles, update_search, validate_catalogue,
 )
 from src.data.join_players import normalize_text
@@ -27,13 +27,13 @@ POSITIONS = {
 #explicit meanings; distinguish global ratings from individual skills
 ATTRIBUTES = {
     "PAC": r"vitesse globale|note (?:globale|generale) (?:de|en) vitesse|rapide|rapidite|vitesse|du rythme",
-    "SHO": r"note (?:globale|generale) (?:de|en) tir|tir global|note de tir tous types confondus",
+    "SHO": r"note (?:globale|generale) (?:de|en) tir|tir global|note de tir tous types confondus|tirs?",
     "PAS": r"passe globale|note (?:globale|generale) (?:de|en) passe|qualite (?:de )?passe globale",
     "DRI": r"dribble global|note (?:globale|generale) (?:de|en) dribble",
     "DEF": r"defense globale|note (?:globale|generale) (?:de|en) defense",
     "PHY": r"physique global|note (?:globale|generale) (?:du|de|en) physique|note physique(?: dans son ensemble| generale)?",
     "Acceleration": r"acceleration|demarrage|premiers metres|premiers appuis|demarre vite|rapide au demarrage",
-    "Sprint Speed": r"vitesse de pointe|pleine vitesse|vitesse maximale|sprint rapide",
+    "Sprint Speed": r"vitesse de pointe|pleine vitesse|vitesse maximale|sprint rapide|sprints?",
     "Positioning": r"placement offensif|se placer (?:devant le but|dans la surface)|bien place devant le but",
     "Finishing": r"finition|finit bien|sait finir|conclure (?:ses|les) occasions|convertir (?:ses|les) occasions|realiste devant le but",
     "Shot Power": r"puissance (?:de frappe|de tir)|frappes puissantes|frapper (?:avec puissance|fort)|puissant dans ses frappes",
@@ -53,7 +53,7 @@ ATTRIBUTES = {
     "Ball Control": r"controle(?:r)? (?:bien )?le ballon|controle de balle|premier controle|toucher de balle",
     "Composure": r"sang froid|garder son calme|garde son calme|calme sous pression",
     "Interceptions": r"interceptions?|intercepter|couper les trajectoires",
-    "Heading Accuracy": r"jeu de tete|tetes? precises?|precision (?:de la|des) tete",
+    "Heading Accuracy": r"jeu de tete|tetes? precises?|precision (?:de la|des) tete|(?:bon|fort|excellent|efficace|adroit) (?:de la tete|au jeu de tete|dans le jeu aerien|dans les airs)|jeu aerien",
     "Def Awareness": r"placement defensif|sens du marquage|lecture defensive",
     "Standing Tackle": r"tacles? debout|tacler debout",
     "Sliding Tackle": r"tacles? glisses?|tacler au sol",
@@ -68,6 +68,11 @@ ATTRIBUTES = {
     "GK Reflexes": r"reflexes(?: du gardien)?|arrets reflexes",
 }
 
+FOOT_PATTERNS = {"Left": r"gauchers?|gaucheres?|pied gauche", "Right": r"droitiers?|droitieres?|pied droit"}
+STRICT_FOOT = (r"\b(?:obligatoirement|imperativement|exclusivement|uniquement|seulement|rien que|doit etre|doivent etre)\b"
+               r".{0,30}\b(?:gauchers?|gaucheres?|droitiers?|droitieres?|pied gauche|pied droit)\b|"
+               r"\b(?:gauchers?|gaucheres?|droitiers?|droitieres?|pied gauche|pied droit)\b"
+               r".{0,15}\b(?:obligatoires?|imperatifs?|exiges?|uniquement|exclusivement|seulement)\b")
 #weaker evidence is used only when qwen identifies the corresponding quality
 SEMANTIC_CUES = {
     "Acceleration": r"premiers pas|explosif|explosivite",
@@ -104,15 +109,19 @@ def mentions(text, vocabulary):
     return list(dict.fromkeys(label for _, _, label in selected))
 
 
-def numeric_filters(question, refine):
-    """Read explicit euro amounts and integer age bounds, with strict inequalities."""
+def budget_amounts(question):
+    """Return each explicit amount in euros with its surrounding wording."""
     text = unidecode(question).lower().replace("\u202f", " ").replace("\xa0", " ")
-    values = {}
+    #a shared currency unit applies to both explicitly qualified amounts
+    qualifier = r"(?:pas moins de|pas plus de|au moins|au plus|au maximum|minimum|maximum|moins de|plus de)"
+    number = r"\d+(?:[,.]\d+)?"
+    text = re.sub(rf"({qualifier}\s+{number})\s+(et|mais)\s+({qualifier}\s+{number})\s+(millions?|milliers?|euros?|m\s*eur|k\s*eur)\b",
+                  r"\1 \4 \2 \3 \4", text)
     amount = r"(\d{1,3}(?:[ .]\d{3})+(?:,\d+)?|\d+(?:[,.]\d+)?|un)"
     budgets = list(re.finditer(amount + r"\s*(millions?\b(?:\s*d[' ]?euros?)?|m\s*eur(?:os?)?\b|k\s*(?:eur(?:os?)?)?\b|milliers?\b(?:\s*d[' ]?euros?)?|eur(?:os?)?\b|m\b)", text))
     budgets = [match for match in budgets if match[2] != "m" or re.search(r"\b(?:budget|max|maximum|plafond|cout|euros|millions)\b", text)]
-    if len(budgets) == 1:
-        match = budgets[0]
+    amounts = []
+    for match in budgets:
         number = match[1].replace(" ", "")
         if number == "un":
             number = "1"
@@ -122,10 +131,45 @@ def numeric_filters(question, refine):
         factor = 1000000 if unit.startswith("m") and not unit.startswith("millier") else 1000 if unit.startswith(("k", "millier")) else 1
         budget = int(Decimal(number.replace(",", ".")) * factor)
         before = text[max(0, match.start()-35):match.start()]
-        if re.search(r"(?:moins de|moins d'|inferieur a|en dessous de)\s*$", before) and not re.search(r"pas\s+moins de\s*$", before):
-            budget -= 1
-        if budget >= 0 and (not re.search(r"(?:plus de|au moins)\s*$", before) or re.search(r"pas plus de\s*$", before)):
-            values["max_budget_eur"] = budget
+        after = text[match.end():match.end()+30]
+        amounts.append((budget, before, after))
+    return amounts
+
+
+def budget_bounds(question):
+    """Inspect explicit lower and upper budget bounds without adding a ranking filter."""
+    bounds = {}
+    amounts = budget_amounts(question)
+    for budget, before, after in amounts:
+        if re.search(r"(?:pas moins de|au moins|minimum|a partir de)\s*$", before):
+            bounds["min"] = budget
+        elif re.search(r"(?:pas plus de|au maximum|maximum|au plus|plafond de)\s*$", before):
+            bounds["max"] = budget
+        elif re.search(r"(?:plus de|plus d'|superieur a)\s*$", before):
+            bounds["min"] = budget + 1
+        elif re.search(r"(?:moins de|moins d'|inferieur a|en dessous de)\s*$", before):
+            bounds["max"] = budget - 1
+        elif re.match(r"\s*(?:minimum|au moins|ou plus)\b", after):
+            bounds["min"] = budget
+        elif re.match(r"\s*(?:maximum|max|au plus|ou moins)\b", after):
+            bounds["max"] = budget
+        elif len(amounts) == 1:
+            bounds["max"] = budget
+    return bounds
+
+
+def numeric_filters(question, refine):
+    """Read explicit euro amounts and integer age bounds, with strict inequalities."""
+    text = unidecode(question).lower().replace("\u202f", " ").replace("\xa0", " ")
+    qualifier = r"(?:pas moins de|pas plus de|au moins|au plus|au maximum|minimum|maximum|moins de|plus de)"
+    text = re.sub(rf"({qualifier}\s+\d{{1,2}})\s+(et|mais)\s+({qualifier}\s+\d{{1,2}}\s+ans)\b",
+                  r"\1 ans \2 \3", text)
+    values = {}
+    budgets = budget_amounts(question)
+    if len(budgets) == 1:
+        bounds = budget_bounds(question)
+        if bounds.get("max", -1) >= 0:
+            values["max_budget_eur"] = bounds["max"]
     age_range = re.search(r"\b(?:entre\s+|de\s+)?(\d{1,2})\s*(?:a|et|-)\s*(\d{1,2})\s*ans\b", text)
     if age_range:
         values["min_age"], values["max_age"] = map(int, age_range.groups())
@@ -135,12 +179,12 @@ def numeric_filters(question, refine):
             before, after = text[max(0, match.start()-45):match.start()], text[match.end():match.end()+30]
             if re.search(r"(?:pas plus de|pas au dela de)\s*$", before):
                 values["max_age"] = age
+            elif re.search(r"(?:pas moins de|au moins|minimum|a partir de)\s*$", before) or re.match(r"\s*(?:au moins|minimum|ou plus)", after):
+                values["min_age"] = age
             elif re.search(r"(?:moins de|inferieur a)\s*$", before):
                 values["max_age"] = age - 1
             elif re.search(r"(?:plus de|superieur a)\s*$", before):
                 values["min_age"] = age + 1
-            elif re.search(r"(?:au moins|minimum|a partir de)\s*$", before) or re.match(r"\s*(?:au moins|minimum|ou plus)", after):
-                values["min_age"] = age
             elif re.search(r"(?:max(?:imum)?|au plus|jusqu.a|limite a|pas plus de)\s*$", before) or re.match(r"\s*(?:max(?:imum)?|au plus|ou moins)", after):
                 values["max_age"] = age
             elif re.match(r"\s*(?:exactement|tout juste)", after):
@@ -165,7 +209,18 @@ def catalogue_mentions(text, catalogue, column, aliases, raw_labels=()):
     patterns = {}
     for key, label in labels.items():
         patterns.setdefault(label, []).append(re.escape(key))
-    return mentions(text, {label: "|".join(keys) for label, keys in patterns.items()})
+    found = mentions(text, {label: "|".join(keys) for label, keys in patterns.items()})
+    if column == "Team":
+        #short names shared by several clubs must not resolve to the model's guess
+        for alias, clubs in AMBIGUOUS_CLUB_ALIASES.items():
+            if text != alias and not re.search(r"\b(?:du|de|d|a|au|chez|club)\s+" + re.escape(alias) + r"\b", text):
+                continue
+            complete = any(key != alias and re.search(r"\b" + re.escape(alias) + r"\b", key)
+                           and re.search(r"\b" + re.escape(key) + r"\b", text)
+                           and label in found for key, label in labels.items())
+            if not complete:
+                found.extend(club for club in clubs if club in labels.values())
+    return list(dict.fromkeys(found))
 
 
 def parse_object(raw, catalogue):
@@ -203,7 +258,11 @@ def hybrid_output(messages, raw, catalogue, use_model=True):
     raw_names = [p.get("name", "") for p in raw_players if isinstance(p, dict)]
     compare = re.search(r"\b(?:compar(?:e|er|aison|atif)|cote a cote|departager|opposer|differences entre|entre .+ et .+ profils)\b", text)
     similar = re.search(r"\b(?:similaires?|ressembl\w*|proches?|alternative|alternatives|meme (?:type|style)|profil du type|comparable a)\b", text)
-    refine = history and re.search(r"\b(?:finalement|plutot|desormais|retire|enleve|oublie|supprime|remplace|ajoute|ne .*plus|reduit|reduis|maintenant|limite|descendre)\b", text)
+    foot_amendment = (mentions(text, FOOT_PATTERNS) and not mentions(text, POSITIONS)
+                      and not re.search(r"\b(?:je cherche|je recherche|nouvelle recherche|recrute)\b", text)
+                      and (re.search(STRICT_FOOT, text) or re.match(r"^(?:et|avec|je prefere)\b", text)))
+    refine = history and (re.search(r"\b(?:finalement|plutot|desormais|retire|enleve|oublie|supprime|remplace|ajoute|ne .*plus|reduit|reduis|maintenant|limite|descendre)\b", text)
+                          or foot_amendment)
     if compare:
         intent = "compare"
     elif similar:
@@ -283,9 +342,9 @@ def hybrid_output(messages, raw, catalogue, use_model=True):
         else:
             result.setdefault("clarify", "preferences.attributes")
             preferences.pop("attributes", None)
-    feet = mentions(text, {"Left": r"gaucher|pied gauche", "Right": r"droitier|pied droit"})
+    feet = mentions(text, FOOT_PATTERNS)
     if len(feet) == 1 and not re.search(r"(?:peu importe|indifferent|sans exigence|pas besoin|ne filtre pas|sans preference).{0,25}pied", text):
-        section = preferences if re.search(r"\b(?:prefer\w*|si possible|plutot|sans obligation)\b", text) else filters
+        section = preferences if not re.search(STRICT_FOOT, text) and re.search(r"\b(?:prefer\w*|si possible|plutot|sans obligation)\b", text) else filters
         section["foot"] = feet[0]
     elif len(feet) > 1 and intent == "refine" and "foot" in filters and filters["foot"] is None and re.search(r"\b(?:prefer\w*|sans obligation)\b", text):
         preferences["foot"] = feet[-1]
