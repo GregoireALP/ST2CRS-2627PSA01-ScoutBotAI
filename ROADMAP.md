@@ -80,6 +80,8 @@ We are correcting ten identified scenarios covering football vocabulary, club al
 
 The ten reported scenarios passed the targeted technical replay in the actual Streamlit browser using the local CPU models, including the recovered tactical sources. We also verified the additional wording variants, factual references and comparison priorities through automated tests. The next independent campaign remains to be run.
 
+On 22 December 2026, Anaëlle confirmed that we completed the human review of the tactical cards. We retain the original card metadata and corpus fingerprint for reproducibility of the historical retrieval evaluations. The functional corrections are published in `433acc5`.
+
 ## Final code review and submission folder
 
 Status is planned. We complete this step at the end of development, before submitting our code by 4 January 2027 at 23:59. We reserve time for this review alongside the code preparation scheduled on 3 January in V2.

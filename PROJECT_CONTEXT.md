@@ -36,7 +36,7 @@ Message du coach → critères JSON ou relance → validation Pydantic → filtr
 | `src/recommender.py`, `tests/test_recommender.py` | Moteur de recommandation : filtres stricts, score par percentiles, similarité cosinus et comparaison |
 | `src/archetypes.py`, `tests/test_archetypes.py`, `notebooks/03_player_archetypes.ipynb` | GMM par groupe de postes, sélection BIC, probabilités et PCA |
 | `data/processed/archetypes.parquet`, `results/archetypes_pca.png` | Profil et probabilités de chaque joueur, projection des six groupes |
-| `data/tactical/cards.tsv`, `data/tactical/questions.tsv`, `data/tactical/search_terms.tsv` | Corpus tactique français sourcé, questions annotées et vocabulaire de recherche, relecture humaine en attente |
+| `data/tactical/cards.tsv`, `data/tactical/questions.tsv`, `data/tactical/search_terms.tsv` | Corpus tactique français sourcé, questions annotées et vocabulaire de recherche ; relecture des fiches confirmée par Anaëlle le 22 décembre 2026 |
 | `src/tactical_rag.py`, `src/evaluate_tactical_rag.py`, `tests/test_tactical_rag.py` | Indexation ChromaDB, recherche hybride, évaluation et tests |
 | `results/tactical_retrieval_v2.json`, `results/tactical_retrieval.json`, `results/tactical_minilm.json`, `results/tactical_e5_dense.json` | Résultats provisoires de l'optimisation et références historiques conservées |
 | `data/tactical/test_questions.tsv`, `results/tactical_test_v2.json` | 20 questions indépendantes annotées et figées avant recherche, résultats détaillés du RAG V2 |
@@ -216,7 +216,7 @@ Le retour conserve `reply`, `request`, `results` et `clarify`, et ajoute `player
 
 ## 8. Avancement et répartition
 
-Au 22 décembre, l'étape 10 est validée et publiée dans `6100435`. L'étape 11 est en cours : première campagne fonctionnelle réelle validée par Anaëlle (35 scénarios, 25 réussites complètes, 7 partielles, 3 échecs), corrections ciblées des dix anomalies et préparation d'un nouveau rejeu indépendant. Les résultats historiques des modèles, le catalogue, les algorithmes et le RAG évalué restent préservés.
+Au 22 décembre, l'étape 10 est validée et publiée dans `6100435`. L'étape 11 est en cours : première campagne fonctionnelle réelle validée par Anaëlle (35 scénarios, 25 réussites complètes, 7 partielles, 3 échecs), corrections des dix anomalies vérifiées et publiées dans `433acc5`. Anaëlle confirme que le binôme a réalisé la relecture humaine du corpus tactique. La nouvelle campagne indépendante reste à effectuer. Les résultats historiques des modèles, le catalogue, les algorithmes et le RAG évalué restent préservés.
 
 Au 21 décembre, Grégoire a publié la première interface Streamlit et validé le chargement CUDA sur son PC (RTX 3050 6 Go, torch 2.16.0+cu132, `BNB_CUDA_VERSION=130`). Anaëlle a repris depuis `ed0a6f3` (128/128 tests de référence sur CPU) pour finaliser la présentation et la personnalisation des explications en vue de clôturer l'étape 10. Les modèles, algorithmes et évaluations historiques sont préservés.
 
@@ -802,6 +802,11 @@ Extraction hybride évaluée sur Colab T4 : Anaëlle valide explicitement les r�
 - Dernières variantes déterministes couvertes : les désignations de clubs réellement ambiguës comme « Manchester » ou « Milan » sont désambiguïsées, y compris si Qwen a proposé spontanément un club précis ; les notes globales passe/défense/physique peuvent être comparées distinctement de leurs attributs détaillés. Ces précisions concernent le vocabulaire et les contrôles du dialogue, avec les mêmes calculs de score.
 - Point de sauvegarde final : suite complète après ces dernières précisions, 143/143 tests réussis en 134,440 s. Les modifications restent locales sur `main` à partir de `6100435`, avec les contributions publiées de Grégoire conservées. Fichiers à publier manuellement : `src/criteria_schema.py`, `src/extraction_hybrid.py`, `src/dialogue.py`, `app.py`, `tests/test_extraction_hybrid.py`, `tests/test_dialogue.py`, `tests/test_app.py`, `README.md`, `ROADMAP.md`, `PROJECT_CONTEXT.md`. Aucun commit ni push effectué. Anaëlle peut valider et publier ce point de sauvegarde, puis rejouer la campagne indépendante avec ChatGPT ou transmettre le relais à Grégoire. L'étape 11 reste en cours.
 
+### 22 décembre 2026 à 13 h 33 — Anaëlle — Confirmation de la relecture du corpus tactique
+
+- Anaëlle confirme que le binôme a déjà effectué la relecture humaine du corpus tactique. La validation est consignée dans README, ROADMAP et la synthèse du carnet. Les métadonnées `proposed_ai` des fiches évaluées restent celles de la version historique : leur modification changerait l'empreinte du corpus enregistrée dans les évaluations. La confirmation porte sur les fiches tactiques ; aucun nouveau résultat de recherche ou contrôle des annotations de référence n'est revendiqué.
+- `main` synchronisée à `433acc5` (corrections de l'étape 11 publiées). Mise à jour documentaire uniquement, sans changement de code, données ou paramètres. La prochaine action est le rejeu indépendant des 35 scénarios. Trois fichiers documentaires à publier manuellement.
+
 ## 10. Décisions et écarts documentaires
 
 - Le 17 décembre 2026, Grégoire décide pour le moteur : poste principal ou alternatif accepté, le principal passant devant à score égal ; joueur sans valeur marchande conservé avec un avertissement sous un filtre de budget ; pied fort lu dans `Preferred foot` d’EA FC, qui est toujours Left ou Right. Transfermarkt indique `both` pour 21 joueurs, et les deux sources se contredisent pour Rui Silva. Ces choix sont à confirmer avec Anaëlle.
@@ -896,16 +901,16 @@ Versions utilisées lors du rejeu du 15 décembre. pandas 3.1.2, pyarrow 26.0.1,
 | Boucle de dialogue (étape 9) | Intégration publiée `5b6d0f7`, correctif d'âge publié `4a2980a` (123/123, Qwen réel) | `src/dialogue.py`, `tests/test_dialogue.py` |
 | Branchement du LLM local (fonction `extract`) | Adaptateur V2 publié ; CPU vérifié chez Anaëlle, CUDA 4 bits vérifié le 21 décembre chez Grégoire (RTX 3050, `BNB_CUDA_VERSION=130`, 5–7 s par extraction) | `src/extraction_model.py`, `artifacts/extraction_v2/` |
 | Interface Streamlit | Étape 10 validée et publiée `6100435` ; première campagne fonctionnelle sur CPU | `app.py`, `src/dialogue.py`, `tests/test_app.py` |
-| RAG tactique (~30 fiches sourcées, ChromaDB) | V2 publiée et conservée après comparaison finale, développement 78,3 %, premier test 62,5 % ; clôture technique recommandée et relecture humaine en attente | `data/tactical/`, `src/tactical_rag.py`, `src/evaluate_tactical_rag.py`, `results/tactical_test_v2.json`, `results/tactical_shortlist_comparison.json` |
+| RAG tactique (~30 fiches sourcées, ChromaDB) | V2 publiée et conservée après comparaison finale, développement 78,3 %, premier test 62,5 % ; relecture humaine des fiches confirmée par Anaëlle | `data/tactical/`, `src/tactical_rag.py`, `src/evaluate_tactical_rag.py`, `results/tactical_test_v2.json`, `results/tactical_shortlist_comparison.json` |
 | Étape 7 : archétypes GMM | Publiée, optimisation ciblée publiée dans `fecbaaf` (6 groupes, 8 profils, 804 joueurs) | `src/archetypes.py`, notebook 03 et probabilités Parquet |
-| Étape 11 : évaluation fonctionnelle | Première campagne validée à 71,4 % de réussites complètes ; corrections et nouveau rejeu indépendant en cours | README, ROADMAP, journal |
+| Étape 11 : évaluation fonctionnelle | Première campagne validée à 71,4 % de réussites complètes ; corrections publiées dans `433acc5`, nouveau rejeu indépendant à effectuer | README, ROADMAP, journal |
 | Rapport et slides | À faire | — |
 
 ### À faire par Anaëlle à la reprise
 
-1. Main vérifiée à `6100435` sur GitHub ; étapes 9 et 10 publiées. Anaëlle termine le contrôle technique des corrections de l'étape 11, puis publie manuellement les fichiers correspondants.
+1. Main vérifiée à `433acc5` sur GitHub ; étapes 9 et 10 et corrections de l'étape 11 publiées. Anaëlle publie manuellement la confirmation documentaire de la relecture du corpus.
 2. Anaëlle rejoue la campagne indépendante de 35 scénarios avec ChatGPT après les corrections. Le nouveau taux doit être calculé à partir de cette campagne ; les tests techniques ne constituent pas son remplacement.
-3. Le binôme examine les nouveaux résultats, poursuit la relecture humaine du corpus RAG et vérifie le lancement sur le poste de Grégoire. Les conventions du moteur et les paramètres d'inférence restent identiques.
+3. Le binôme examine les nouveaux résultats et vérifie le lancement sur le poste de Grégoire. La relecture humaine des fiches tactiques est terminée selon la confirmation d'Anaëlle. Les conventions du moteur et les paramètres d'inférence restent identiques.
 
 ### Relais du 21 décembre (Grégoire)
 
@@ -915,7 +920,7 @@ Interface initiale de Grégoire publiée et testée avec le vrai modèle sur GPU
 
 1. Étape 9 : intégration publiée et validée localement sur CPU et GPU. L'adaptateur V2 définitif est publié ; aucun entraînement prévu.
 2. Étape 10 : interface Streamlit sur `answer`, validée et publiée.
-3. Étape 11 : première campagne indépendante effectuée, corrections ciblées puis nouvelle campagne de la qualité des dialogues, recommandations, explications GMM et réponses RAG. Relecture humaine du corpus tactique.
+3. Étape 11 : première campagne indépendante effectuée, corrections ciblées publiées et relecture humaine du corpus tactique confirmée ; nouvelle campagne de la qualité des dialogues, recommandations, explications GMM et réponses RAG à effectuer.
 4. Préparation du rendu (`ROADMAP.md`) : rapport, slides, démo, dossier remis.
 
 ### Conversation courante (étapes 9 et 11)
