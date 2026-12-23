@@ -2,7 +2,8 @@
 
 ## Présentation du projet
 
-ScoutBot est un assistant conversationnel de recrutement footballistique développé par Anaëlle Pollart et Grégoire dans le cadre du module Chatbots & Recommender Systems de l'EFREI. Nous aidons les entraîneurs à rechercher des joueurs adaptés à leurs besoins et à exploiter des connaissances tactiques sourcées.
+Projet développé par Anaëlle POLLART & Grégoire ALPEROVITCH
+ScoutBot est un assistant conversationnel de recrutement footballistique dans le cadre du module Chatbots & Recommender Systems de l'EFREI. Nous aidons les entraîneurs à rechercher des joueurs adaptés à leurs besoins et à exploiter des connaissances tactiques sourcées.
 
 ## Fonctionnalités
 
