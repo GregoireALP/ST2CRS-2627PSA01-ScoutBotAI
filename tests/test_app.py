@@ -69,9 +69,27 @@ class TestApp(unittest.TestCase):
         self.assertTrue(svg_url.startswith("data:image/svg+xml;base64,"))
         svg = base64.b64decode(svg_url.split(",", 1)[1]).decode("utf-8")
         self.assertNotIn("<!-- 0,0 % -->", svg)
+        profiles = app.session_state.turns[1]["profiles"]
+        legend = next(m.value for m in app.chat_message[1].markdown if "<div class='scout-legend'>" in m.value)
+        from src.dialogue import ARCHETYPES
+        for profile in profiles["Profil"].unique():
+            positive = profiles.loc[profiles["Profil"].eq(profile), "Probabilité %"].gt(0).any()
+            self.assertEqual(ARCHETYPES[profile] in legend, positive)
         app.segmented_control[0].set_value("Radar").run()
         self.assertEqual(app.multiselect[0].value, [int(players.iloc[2]["ID"])])
         self.assertEqual(len(app.session_state.turns), 2)
+
+    def test_small_budget_and_absent_reference_in_sidebar(self):
+        app = self.run_app(["Je cherche un avant-centre à 1000 euros maximum", "Un profil similaire à Zinédine Zidane"],
+                           [{"intent": "recommend", "filters": {"position": "ST", "max_budget_eur": 1000}},
+                            {"intent": "similar", "players": [{"name": "Zinédine Zidane"}]}])
+        self.assertFalse(app.exception)
+        sidebar = " ".join(item.value for item in app.sidebar.markdown)
+        self.assertNotIn("Zinédine Zidane", sidebar)
+        self.assertIsNone(app.session_state.state["pending"].players)
+        app = self.run_app(["Je cherche un avant-centre à 1000 euros maximum"],
+                           [{"intent": "recommend", "filters": {"position": "ST", "max_budget_eur": 1000}}])
+        self.assertIn("1 000 €", " ".join(item.value for item in app.sidebar.markdown))
 
     def test_recommendation_cards_highlight_requested_attributes(self):
         app = self.run_app(["Je cherche un attaquant rapide de 24 ans maximum à moins de 30 millions, de préférence gaucher"],

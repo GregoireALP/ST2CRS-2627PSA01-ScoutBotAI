@@ -15,8 +15,8 @@ from src.criteria_schema import (CLUB_ALIASES, LEAGUE_ALIASES, PLAYER_ALIASES, C
 from src.data.join_players import normalize_text
 from src.extraction_pilot import SYSTEM_PROMPT
 from src.extraction_hybrid import (ATTRIBUTES, FOOT_PATTERNS, STRICT_FOOT, POSITIONS, budget_bounds,
-                                   catalogue_mentions, hybrid_output, numeric_filters, mentions)
-from src.recommender import (GK_ATTRIBUTES, SUMMARY_ATTRIBUTES, compare_players,
+                                   attribute_mentions, catalogue_mentions, hybrid_output, numeric_filters, mentions)
+from src.recommender import (GK_ATTRIBUTES, SUMMARY_ATTRIBUTES, can_play, compare_players,
                              recommend_players, similar_players, split_positions)
 from src.tactical_rag import POSITION_LABELS, load_cards, load_search_terms
 
@@ -96,7 +96,11 @@ def new_state():
 
 
 def format_value(value):
-    return "valeur inconnue" if pd.isna(value) else f"{value / 1_000_000:g} M€".replace(".", ",")
+    if pd.isna(value):
+        return "valeur inconnue"
+    if value < 1_000_000:
+        return f"{value:,.0f} €".replace(",", " ")
+    return f"{value / 1_000_000:g} M€".replace(".", ",")
 
 
 def rating(value):
@@ -141,7 +145,7 @@ def recommendation_explanations(results, request, profiles, reference, details):
         attributes = list(request.preferences.attributes or [])
         notes = []
         if reference is not None:
-            relevant = ROLE_ATTRIBUTES[position_group(reference["Position"])]
+            relevant = ROLE_ATTRIBUTES[position_group(wanted)]
             #prefer relevant strong shared qualities over small gaps in unrelated ratings
             available = [a for a in relevant if pd.notna(player[a]) and pd.notna(reference[a])]
             available.sort(key=lambda a: min(player[a], reference[a]) - abs(player[a] - reference[a]), reverse=True)
@@ -213,6 +217,12 @@ def recommendation_summary(results, request, reference):
              else "Voici ma sélection, classée selon vos critères."]
     if reference is not None:
         lines.append("La similarité porte sur l'ensemble des notes détaillées. Les qualités affichées illustrent la comparaison.")
+        if request.filters.position and request.filters.position != reference["Position"]:
+            lines.append(f"Je conserve le poste recherché de {POSITIONS_FR[request.filters.position]} pour cette sélection.")
+        if len(results) > 1:
+            low, high = results["similarity"].min(), results["similarity"].max()
+            interval = f"{low:g} % à {high:g} %".replace(".", ",")
+            lines.append(f"Les similarités vont de {interval}. Les profils les moins proches sont à examiner avec davantage d'attention.")
         if request.preferences.foot:
             lines.append("La préférence de pied départage les profils de similarité égale.")
         if request.preferences.play_styles:
@@ -483,7 +493,9 @@ def clarification_question(error, request, catalogue):
                 if len(matches) > 1:
                     clubs = " ou ".join(sorted(matches["Team"].unique()))
                     return f"De quel {ref.name} parlez-vous, celui de {clubs} ?"
-                return f"Je ne trouve pas {ref.name} avec ces informations. Pouvez-vous préciser son nom ou son club ?"
+                if matches.empty:
+                    return f"Je ne trouve pas {ref.name} dans le catalogue EA FC 25. Vérifiez son nom ou choisissez une autre référence."
+                return f"Je ne trouve pas {ref.name} dans ce club du catalogue. Pouvez-vous préciser son club ?"
         if request.intent == "compare" and len(request.players or []) == 1:
             return "Avec quel autre joueur souhaitez-vous le comparer ?"
         if len(request.players or []) == 2:
@@ -635,8 +647,17 @@ def tactical_objective(text):
     """Distinguish the coach's action from the opponent's tactical context."""
     if re.search(r"\b(?:empecher|bloquer)\b.{0,45}\b(?:sortir|echapper)\b.{0,30}\b(?:pressing|pression)\b", text):
         return ["T22"]
-    if re.search(r"\b(?:sortir|sortie|echapper|eviter|resister|dejouer|briser)\b.{0,45}\b(?:pressing|pression)\b|\bjeu sous pression\b", text):
-        return ["T28"]
+    if re.search(r"\b(?:presser|pressing (?:haut )?sur)\b.{0,25}\b(?:relance|sortie de balle)\b.{0,15}\b(?:adverse|adversaire)\b", text):
+        return ["T22"]
+    escape = re.search(r"\b(?:ressort\w*|sortir|sortie|echapper|eviter|resister|dejouer|briser|relancer|relance|construction)\b", text)
+    if escape and re.search(r"\b(?:pressing|pression|press(?:e|ent|er|es))\b", text) or re.search(r"\bjeu sous pression\b", text):
+        return ["T28", "T01", "T02"] if re.search(r"\b(?:gardien|portier|defenseurs?|relance basse|construction basse|depuis l arriere)\b", text) else ["T28"]
+    if re.search(r"\b(?:contre attaques?|contre attaquer|transition offensive|jeu de contre|attaquer en contre)\b", text):
+        if re.search(r"\b(?:empecher|contrer|defendre contre|defendre face a|subir|eviter)\b.{0,45}\b(?:contre attaques?|jeu de contre)\b", text):
+            return ["T30"]
+        return ["T27", "T24"] if re.search(r"\b(?:bloc bas|defense basse)\b", text) else ["T27"]
+    if re.search(r"\b(?:corners?|coups? de pied de coin)\b", text) and re.search(r"\b(?:defendre|defense|defensifs?|marquage|marquer|conceder)\b", text):
+        return ["T31", "T32"] if re.search(r"\b(?:second(?:e)?s? ballons?|deuxieme (?:phase|ballon)|degagement|reprise)\b", text) else ["T31"]
     attack = re.search(r"\b(?:attaquer|attaque|attaques|creer|exploiter|contourner|percer|casser|ouvrir|deborder|desequilibrer)\b", text)
     if re.search(r"\b(?:defendre|empecher|contrer|eviter)\b.{0,55}\b(?:surnombre|inferiorite numerique|debordement)\b", text):
         attack = None
@@ -805,6 +826,8 @@ def tactical_reply(query, subject, ids, players, retrieve, contextual=False, arc
     if re.search(r"\b(?:arbitrage|regle du|reglement|score|vainqueur|resultat|blessure|nutrition|salaire|contrat)\b", text) or ("hors jeu" in text and "T16" not in topics):
         return NO_PASSAGE, []
     if not topics:
+        if re.search(r"\b(?:corners?|coups? de pied arretes?|touches?|penalties|coups? francs?)\b", text):
+            return "Le corpus tactique ne couvre pas cette situation de jeu. Je ne peux pas fournir de conseil sourcé sur ce sujet.", []
         return NO_PASSAGE, []
     if previous_sources is not None:
         #the coach has selected a topic that was already supported by a retrieved card
@@ -926,19 +949,23 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
     draft = None if independent else state["pending"]
     field = None if independent else state["pending_field"]
     compare = re.search(r"\b(?:compare|comparer|comparaison|departage)\b", text)
-    similar = re.search(r"\b(?:similaire|similaires|ressemble|ressemblant|profil proche)\b", text)
+    similar = re.search(r"\b(?:similaires?|ressembl\w*|profil proche|dans le style d(?:e)?|du style d(?:e)?)\b", text)
     displayed_ids = (state["last_ids"] or state["comparison_ids"]) if compare or similar else (state["comparison_ids"] or state["last_ids"])
     ids = reference_ids(text, displayed_ids)
     if (compare or similar) and not ids and re.search(r"\b(?:premier|premiere|premiers|deuxieme|second|troisieme|quatrieme|cinquieme|dernier|sixieme|septieme|huitieme|neuvieme|dixieme|\d+(?:er|e|eme))\b", text):
         result["clarify"] = "players"
         return finish("Je n'ai pas de joueur à cette position dans la dernière liste. Pouvez-vous préciser son nom ?")
     contextual = bool(re.search(r"\b(?:lequel|laquelle|lesquels|ces joueurs|ces profils|parmi eux|parmi ces|le meilleur)\b", text)) or bool(ids)
-    tactical = bool(re.search(r"\b(?:comment|pourquoi|quel role|quel systeme|quelle formation|tactique|lequel|laquelle|lesquels|quelle difference|que penses tu)\b", text)) and not compare and not similar
-    recruitment = bool(re.search(r"\b(?:je cherche|je recherche|je veux (?:recruter|un|une|des)|trouve moi|recommande moi)\b", text))
+    tactical = bool(re.search(r"\b(?:comment|pourquoi|quel role|quel systeme|quelle formation|tactique|lequel|laquelle|lesquels|quelle difference|que penses tu|vaut il mieux)\b", text)) and not compare and not similar
+    recruitment = bool(re.search(r"\b(?:je cherche|je recherche|je veux (?:recruter|un|une|des)|je voudrais (?:un|une|des)|il me faut|trouve moi|recommande moi)\b", text))
     general_tactical_question = bool(re.search(r"^(?:quel|quelle|quels|quelles|comment)\b", text) and re.search(r"\b(?:formation|systeme|tactique|pressing|bloc|transition)\b", text))
     mixed = re.split(r"(?:[.!?;]\s*|\s+et\s+)(?=(?:explique|comment|quel role|quelle tactique)\b)", message, maxsplit=1, flags=re.IGNORECASE)
+    if len(mixed) > 1 and not recruitment and tactical_objective(text) and re.search(r"\b(?:adversaire|mon equipe|notre equipe|nous)\b", normalize_text(mixed[0])):
+        mixed = [message]
     extraction_message = mixed[0].strip()
     topics = topic_ids(text)
+    general_tactical_question = general_tactical_question or bool(topics & set(FORMATIONS) and re.search(r"\b(?:points forts|points faibles|avantages|inconvenients|limites)\b", text))
+    general_tactical_question = general_tactical_question or bool(tactical and re.search(r"\b(?:corners?|coups? de pied arretes?|touches?|penalties|coups? francs?)\b", text))
     if not compare and not similar and not recruitment and draft is None and not (topics & set(FORMATIONS)):
         fact = player_fact(text, displayed_ids, ids, state, players, catalogue)
         if fact is not None:
@@ -1009,6 +1036,12 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
         elif request is None and similar and len(ids) == 1:
             ref = references_from_ids(ids, players)[0]
             extraction_message = f"Profil similaire à {ref.name} ({ref.club}). {extraction_message}"
+            #an ordinal reference identifies the player without another model generation
+            data = json.loads(hybrid_output([{"role": "user", "content": extraction_message}], "{}", catalogue, use_model=False))
+            data["players"] = [ref.model_dump(exclude_none=True)]
+            if data.get("clarify") == "players":
+                data.pop("clarify")
+            request = CriteriaRequest.model_validate(data)
         elif request is None and not recruitment and len(mixed) == 1 and (general_tactical_question or tactical_objective(text) and re.match(r"^(?:comment|que|quel|quelle)\b", text) or tactical and (topics or contextual or state["tactical_pending"] or state["tactical_text"])):
             request = CriteriaRequest(intent="tactical_advice")
         if request is None:
@@ -1189,7 +1222,15 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
                 candidate = CriteriaRequest.model_validate({**data, "clarify": request.clarify})
             else:
                 candidate = update_search(active, request)
-        if candidate.intent in ("recommend", "similar") and not candidate.filters.position and not candidate.clarify and re.search(r"\b(?:milieu|defenseur|lateral|ailier)\b", text):
+        if request.intent == "similar" and ids and state["search"] is not None and not independent and draft is None:
+            active = state["search"]
+            data = active.model_dump(exclude_unset=True, exclude={"clarify", "players"})
+            data["intent"] = "similar"
+            if request.clarify and "." in request.clarify:
+                section, key = request.clarify.split(".", 1)
+                data.get(section, {}).pop(key, None)
+            candidate = merge_pending(CriteriaRequest.model_validate(data), request, request.clarify)
+        if candidate.intent in ("recommend", "similar") and not candidate.filters.position and not candidate.clarify and re.search(r"\b(?:milieu|defenseur|lateral|ailier|meneur de jeu)\b", text):
             candidate = CriteriaRequest.model_validate({**candidate.model_dump(exclude_unset=True), "clarify": "filters.position"})
         if draft is not None and candidate.intent in ("recommend", "similar") and not candidate.clarify:
             #a different clarification may have been answered before the age question
@@ -1197,6 +1238,18 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
                 if getattr(candidate.filters, age_field) is None and age_field not in request.filters.model_fields_set:
                     candidate = CriteriaRequest.model_validate({**candidate.model_dump(exclude_unset=True), "clarify": "filters." + age_field})
                     break
+        if candidate.intent == "similar" and candidate.players and candidate.filters.position and not candidate.players[0].club:
+            reference = candidate.players[0]
+            key = normalize_text(PLAYER_ALIASES.get(normalize_text(reference.name), reference.name))
+            matches = players.loc[players["Name"].map(normalize_text).eq(key)]
+            if len(matches) > 1:
+                position = candidate.filters.position
+                eligible = matches.loc[can_play(matches, position)]
+                if len(eligible) == 1:
+                    row = eligible.iloc[0]
+                    data = candidate.model_dump(exclude_unset=True)
+                    data["players"] = [{"name": row["Name"], "club": row["Team"]}]
+                    candidate = CriteriaRequest.model_validate(data)
         checked, player_ids = validate_catalogue(candidate, catalogue)
     except ClarificationNeeded as error:
         state["pending"] = candidate if candidate.intent != "refine" else None
@@ -1205,6 +1258,17 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
         state["compare_draft"] = candidate if candidate.intent == "compare" else None
         result["clarify"] = error.field
         reply = clarification_question(error, candidate, catalogue)
+        if error.field == "players" and candidate.players:
+            #keep valid or ambiguous references; an absent player must not appear in the recruitment card
+            known = {normalize_text(name) for name in catalogue["Name"].dropna()}
+            remaining = [ref for ref in candidate.players if normalize_text(PLAYER_ALIASES.get(normalize_text(ref.name), ref.name)) in known]
+            if len(remaining) != len(candidate.players):
+                data = candidate.model_dump(exclude_unset=True, exclude={"players", "clarify"})
+                if remaining:
+                    data["players"] = [ref.model_dump(exclude_none=True) for ref in remaining]
+                data["clarify"] = "players"
+                state["pending"] = CriteriaRequest.model_validate(data)
+                state["compare_draft"] = state["pending"] if candidate.intent == "compare" else None
         state["messages"].extend([{"role": "user", "content": extraction_message},
                                   {"role": "assistant", "content": candidate.model_dump_json(exclude_unset=True) + "\nRelance visible : " + reply}])
         return finish(reply)
@@ -1215,7 +1279,9 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
         results = compare_players(player_ids, players)
         state["comparison_ids"] = player_ids
         comparison_text = " ".join([state["pending_text"] if draft is not None else "", message])
-        requested_attributes = mentions(normalize_text(comparison_text), RATING_ATTRIBUTES)
+        positions = players.loc[players["player_id"].isin(player_ids), "Position"]
+        comparison_position = "GK" if positions.eq("GK").all() else "outfield" if positions.ne("GK").all() else None
+        requested_attributes = attribute_mentions(normalize_text(comparison_text), comparison_position, RATING_ATTRIBUTES)
     else:
         results = (recommend_players(checked, players, top_k) if checked.intent == "recommend"
                    else similar_players(checked, player_ids[0], players, top_k))
@@ -1271,7 +1337,7 @@ def answer(message: str, state: dict, extract: Extractor, players: pd.DataFrame,
     subject = mixed[1] if len(mixed) > 1 else state["search_text"] if draft is not None else message
     subject_text = normalize_text(subject)
     specific_role = re.search(r"\b(?:piston|regista|faux neuf|box to box|lateral inverse|lateral rentrant|gardien relanceur|attaquant pivot|ailier rentrant)\b", subject_text)
-    if len(mixed) > 1 or request.preferences.tactical_role or specific_role or topic_ids(subject_text) and re.search(r"\b(?:pour|dans|avec|role|systeme|pressing)\b", subject_text):
+    if len(mixed) > 1 or request.preferences.tactical_role or specific_role or topic_ids(subject_text) and re.search(r"\b(?:role|systeme|formation|pressing|defense a trois|dans un [345] )\b", subject_text):
         advice, result["sources"] = tactical_reply(subject, subject, player_ids, players, retrieve, archetypes=archetypes,
                                                    position=checked.filters.position)
         reply += "\n\n" + advice

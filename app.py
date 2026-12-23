@@ -376,8 +376,9 @@ def draw_profiles(table):
 def show_profiles(table):
     figure = draw_profiles(table)
     show_figure(figure, width=550, alt="Probabilités GMM par joueur et profil")
+    visible_profiles = table.loc[table["Probabilité %"].gt(0), "Profil"].unique()
     legend = [f"<span><span style='color:{PROFILE_COLORS[profile]}'>●</span> {escape(ARCHETYPES[profile])}</span>"
-              for profile in table["Profil"].unique()]
+              for profile in visible_profiles]
     st.markdown("<div class='scout-legend'>" + "".join(legend) + "</div>", unsafe_allow_html=True)
     st.caption("Profils statistiques par famille de postes. Une famille à un seul profil affiche 100 % par construction.")
 
@@ -518,10 +519,13 @@ with st.sidebar:
         for note in DATA_NOTES:
             st.write(note)
         st.markdown(
-            "**Score de recommandation (/100)** : classement selon les qualités et préférences demandées, "
-            "la note générale et les pondérations du moteur.\n\n"
+            "**Score de recommandation (/100)** : combinaison pondérée des notes relatives aux joueurs du même poste, "
+            "de la note générale et des préférences. Un score faible peut correspondre au meilleur joueur admissible. "
+            "Le poste principal départage les joueurs à score égal.\n\n"
             "**Note EA FC (/100)** : évaluation générale du joueur.\n\n"
-            "**Similarité (%)** : similarité cosinus des notes détaillées standardisées avec le joueur de référence.\n\n"
+            "**Similarité (%)** : proximité cosinus des notes détaillées standardisées avec le joueur de référence. "
+            "100 % indique des directions de profil identiques, 0 % une absence d'alignement. "
+            "Le score peut être négatif et ne représente pas une probabilité.\n\n"
             "**Notes des attributs (/100)** : évaluations EA FC des qualités individuelles."
         )
 

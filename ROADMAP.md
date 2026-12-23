@@ -82,6 +82,10 @@ The ten reported scenarios passed the targeted technical replay in the actual St
 
 On 22 December 2026, Anaëlle confirmed that we completed the human review of the tactical cards. We retain the original card metadata and corpus fingerprint for reproducibility of the historical retrieval evaluations. The functional corrections are published in `433acc5`.
 
+On 23 December, Anaëlle confirmed 35/35 complete successes in her replay. Grégoire's independent campaign at `d8f597b` contains 20 new scenarios and 33 messages (eight complete, four partial and eight failed, 40% complete). His five shared questions are recorded separately for hardware comparison. We address the remaining language, dialogue and tactical coverage problems, preserving the trained models and ranking computations. The final independent replay of the 20 scenarios remains to be run.
+
+We corrected the identified extraction, context and comparison issues and extended the tactical corpus from 30 to 32 cards. All 150 regression tests pass. The original retrieval question sets retain the historical filtered Recall@3 and Top-1 values. We checked 16 scenarios (28 messages) in the actual Streamlit browser, including all 12 previously partial or failed cases. Eleven corrected cases passed the technical checks, and R03 reproduces the documented ranking limitation. The final independent replay and review of the newly added tactical passages remain pending.
+
 ## Final code review and submission folder
 
 Status is planned. We complete this step at the end of development, before submitting our code by 4 January 2027 at 23:59. We reserve time for this review alongside the code preparation scheduled on 3 January in V2.
