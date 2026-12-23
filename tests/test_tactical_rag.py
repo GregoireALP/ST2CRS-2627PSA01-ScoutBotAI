@@ -8,7 +8,8 @@ from src.tactical_rag import load_cards, load_search_terms, build_index, load_mo
 class TestTacticalCorpus(unittest.TestCase):
     def test_cards_and_annotations(self):
         cards = load_cards()
-        self.assertEqual(len(cards), 30)
+        self.assertEqual(len(cards), 32)
+        self.assertTrue(all("Points faibles" in card["text"] for card in cards if card["category"] == "Formation"))
         self.assertEqual(len(load_questions()), 38)
         self.assertEqual(set(load_search_terms(cards)), {card["id"] for card in cards})
 

@@ -20,7 +20,7 @@ POSITIONS = {
     "GK": r"gardien|portier|goal", "CB": r"defenseur central|defense centrale|centrale de defense|central|stoppeur|charniere|defenseur de l axe",
     "LB": r"(?:arriere|lateral) gauche", "RB": r"(?:arriere|lateral) droit",
     "CDM": r"milieu defensif|sentinelle|numero 6|mdc", "CM": r"milieu central|milieu axial|numero 8|relayeur|mc",
-    "CAM": r"milieu offensif(?: axial)?|numero 10", "LM": r"milieu gauche", "RM": r"milieu droit",
+    "CAM": r"milieu offensif(?: axial)?|numero 10|meneur de jeu(?: avance| offensif)?(?! (?:recule|bas|en retrait))", "LM": r"milieu gauche", "RM": r"milieu droit",
     "LW": r"ailier gauche|a gauche un ailier", "RW": r"ailier droit|a droite un ailier", "ST": r"avant centre|buteur|(?<!vitesse de )pointe|numero 9|numero neuf|attaquant central|attaquant",
 }
 
@@ -35,7 +35,7 @@ ATTRIBUTES = {
     "Acceleration": r"acceleration|demarrage|premiers metres|premiers appuis|demarre vite|rapide au demarrage",
     "Sprint Speed": r"vitesse de pointe|pleine vitesse|vitesse maximale|sprint rapide|sprints?",
     "Positioning": r"placement offensif|se placer (?:devant le but|dans la surface)|bien place devant le but",
-    "Finishing": r"finition|finit bien|sait finir|conclure (?:ses|les) occasions|convertir (?:ses|les) occasions|realiste devant le but",
+    "Finishing": r"finition|finisseurs?|finisseuses?|finit bien|sait finir|conclure (?:ses|les) occasions|convertir (?:ses|les) occasions|realiste devant le but",
     "Shot Power": r"puissance (?:de frappe|de tir)|frappes puissantes|frapper (?:avec puissance|fort)|puissant dans ses frappes",
     "Long Shots": r"tirs? de loin|frappes? de loin|tirer de loin|frapper de loin|tirs? a distance",
     "Volleys": r"volees?|reprises? de volee",
@@ -59,7 +59,7 @@ ATTRIBUTES = {
     "Sliding Tackle": r"tacles? glisses?|tacler au sol",
     "Jumping": r"detente|sauter haut|saute haut|hauteur de saut",
     "Stamina": r"endurance|endurant|repeter les efforts|tenir tout le match",
-    "Strength": r"force(?: physique)?|solide au contact|tenir les contacts",
+    "Strength": r"force(?: physique)?|costauds?|costaudes?|fort(?:e)? physiquement|solide au contact|tenir les contacts",
     "Aggression": r"agressivite|agressif dans les duels",
     "GK Diving": r"plongeons?|plonger|se detendre sur le cote",
     "GK Handling": r"prises? de balle|retenir les tirs|bloquer les tirs",
@@ -107,6 +107,43 @@ def mentions(text, vocabulary):
         if not any(start < right and end > left for left, right, _ in selected):
             selected.append((start, end, label))
     return list(dict.fromkeys(label for _, _, label in selected))
+
+
+def attribute_mentions(text, position=None, vocabulary=None):
+    """Use the role to interpret broad ball distribution terms."""
+    vocabulary = dict(ATTRIBUTES if vocabulary is None else vocabulary)
+    if position == "GK":
+        vocabulary["GK Kicking"] += r"|jeu au pied|relances?|relanceur"
+    attributes = mentions(text, vocabulary)
+    if position and position != "GK":
+        attributes = [label for label in attributes if not label.startswith("GK ")]
+        if mentions(text, {"distribution": r"(?:bon|bonne|fort|excellent|a l aise) (?:a la|en) relance|qualite (?:de|a la) relance|relanceur|jeu au pied"}):
+            attributes = list(dict.fromkeys([*attributes, "Short Passing", "Long Passing"]))
+    return attributes
+
+
+def removed_filters(text):
+    """Recognise explicit releases of constraints, including generic age limits."""
+    values = {}
+    release = r"(?:retire|enleve|supprime|oublie|abandonne|leve|peu importe|indifferent|sans|pas de|plus de|aucune?|ne (?:veux|souhaite) plus)"
+    connector = r"(?:\s+(?:la|le|les|l|d|de|du|des|sur|pour|concernant|enfin|cette|mon|ma|tout|toute|limites?|limiter|contraintes?|preferences?|exigences?|filtres?|bornes?|conditions?)){0,7}\s+"
+    terms = {"max_budget_eur": r"budget|plafond (?:financier|budgetaire)", "league": r"championnats?|ligues?",
+             "club": r"clubs?", "foot": r"pied(?: fort)?", "position": r"postes?"}
+    for field, term in terms.items():
+        if re.search(r"\b" + release + connector + r"(?:" + term + r")\b", text) or re.search(r"\b(?:" + term + r")\s+(?:libre|illimite|indifferent|peu importe|retire|enleve|supprime)\b", text):
+            values[field] = None
+    if re.search(r"\b(?:tous|toutes) (?:les )?(?:championnats|ligues)\b", text):
+        values["league"] = None
+    if re.search(r"\btous (?:les )?clubs\b", text):
+        values["club"] = None
+    if re.search(r"\b" + release + connector + r"(?:age|(?:borne|limite) (?:minimale|maximale|basse|haute)|(?:minimum|maximum) d age)\b", text):
+        minimum = re.search(r"\b(?:age minimum|borne basse|borne minimale|limite basse|minimum d age)\b", text)
+        maximum = re.search(r"\b(?:age maximum|borne haute|borne maximale|limite haute|maximum d age)\b", text)
+        if minimum or not maximum:
+            values["min_age"] = None
+        if maximum or not minimum:
+            values["max_age"] = None
+    return values
 
 
 def budget_amounts(question):
@@ -189,13 +226,7 @@ def numeric_filters(question, refine):
                 values["max_age"] = age
             elif re.match(r"\s*(?:exactement|tout juste)", after):
                 values.update(min_age=age, max_age=age)
-    if refine:
-        for field, term in [("max_budget_eur", "budget"), ("min_age", "(?:age|borne) min(?:imum|imale?)"), ("max_age", "(?:age|borne) max(?:imum|imale?)"), ("league", "championnat"), ("foot", "pied")]:
-            if re.search(r"(?:retire|enleve|supprime|oublie|ne .*plus|aucune)\b.{0,50}" + term, text) or re.search(term + r".{0,30}(?:retire|enleve|supprime|oublie)", text):
-                values[field] = None
-        if re.search(r"\b(?:plus de limite (?:de |d')budget|budget (?:libre|illimite)|sans limite (?:de |d')budget)\b", text):
-            values["max_budget_eur"] = None
-    return values
+    return {**removed_filters(normalize_text(question)), **values} if refine else values
 
 
 def catalogue_mentions(text, catalogue, column, aliases, raw_labels=()):
@@ -256,13 +287,14 @@ def hybrid_output(messages, raw, catalogue, use_model=True):
     history = any(message["role"] == "assistant" for message in messages[:-1])
     raw_players = data.get("players") if isinstance(data.get("players"), list) else []
     raw_names = [p.get("name", "") for p in raw_players if isinstance(p, dict)]
-    compare = re.search(r"\b(?:compar(?:e|er|aison|atif)|cote a cote|departager|opposer|differences entre|entre .+ et .+ profils)\b", text)
-    similar = re.search(r"\b(?:similaires?|ressembl\w*|proches?|alternative|alternatives|meme (?:type|style)|profil du type|comparable a)\b", text)
+    compare = re.search(r"\b(?:compar(?:e|er|aison|atif)|cote a cote|departager|opposer|differences entre|entre .+ et .+ (?:profils|qui|lequel|laquelle))\b", text)
+    similar = re.search(r"\b(?:similaires?|ressembl\w*|proches?|alternative|alternatives|meme (?:type|style)|profil du type|comparable a|dans le style d(?:e)?|du style d(?:e)?|a la facon d(?:e)?)\b", text)
     foot_amendment = (mentions(text, FOOT_PATTERNS) and not mentions(text, POSITIONS)
                       and not re.search(r"\b(?:je cherche|je recherche|nouvelle recherche|recrute)\b", text)
                       and (re.search(STRICT_FOOT, text) or re.match(r"^(?:et|avec|je prefere)\b", text)))
+    new_search = re.search(r"\b(?:je cherche|je recherche|je veux un|je voudrais un|nouvelle recherche|recrute)\b", text)
     refine = history and (re.search(r"\b(?:finalement|plutot|desormais|retire|enleve|oublie|supprime|remplace|ajoute|ne .*plus|reduit|reduis|maintenant|limite|descendre)\b", text)
-                          or foot_amendment)
+                          or foot_amendment or (removed_filters(text) and not new_search))
     if compare:
         intent = "compare"
     elif similar:
@@ -271,6 +303,8 @@ def hybrid_output(messages, raw, catalogue, use_model=True):
         intent = "recommend"
     elif refine:
         intent = "refine"
+    elif (new_search or re.match(r"^(?:un|une|des|cherche|recherche)\b", text)) and re.search(r"\b(?:meneur de jeu|meneur recule)\b", text):
+        intent = "recommend"
     elif model_intent and (model_intent != "refine" or history):
         intent = model_intent
     elif re.search(r"\b(?:regle du|arbitrage|var|resultat du|vainqueur du)\b", text):
@@ -312,6 +346,8 @@ def hybrid_output(messages, raw, catalogue, use_model=True):
     filters = numeric_filters(question, intent == "refine")
     preferences = {}
     positions = mentions(text, POSITIONS)
+    if "CAM" in positions and "meneur de jeu" in text and len(positions) > 1 and not re.search(r"\b(?:milieu offensif|numero 10)\b", text):
+        positions.remove("CAM")
     if len(positions) == 1:
         filters["position"] = positions[0]
     elif len(positions) > 1:
@@ -323,9 +359,9 @@ def hybrid_output(messages, raw, catalogue, use_model=True):
         for label, cue in SEMANTIC_CUES.items():
             if label in model_preferences["attributes"]:
                 vocabulary[label] += "|" + cue
-    attributes = mentions(text, vocabulary)
-    if "position" in filters and filters["position"] != "GK":
-        attributes = [label for label in attributes if not label.startswith("GK ")]
+    active = previous_search(messages) if intent == "refine" else None
+    position = filters.get("position") or (active.filters.position if active else None)
+    attributes = attribute_mentions(text, position, vocabulary)
     if attributes:
         preferences["attributes"] = attributes
     if intent == "refine" and re.search(r"(?:oublie|retire|supprime|enleve).{0,30}(?:qualites|attributs)", text):
@@ -343,6 +379,8 @@ def hybrid_output(messages, raw, catalogue, use_model=True):
             result.setdefault("clarify", "preferences.attributes")
             preferences.pop("attributes", None)
     feet = mentions(text, FOOT_PATTERNS)
+    if intent == "refine" and "foot" in filters and filters["foot"] is None:
+        preferences["foot"] = None
     if len(feet) == 1 and not re.search(r"(?:peu importe|indifferent|sans exigence|pas besoin|ne filtre pas|sans preference).{0,25}pied", text):
         section = preferences if not re.search(STRICT_FOOT, text) and re.search(r"\b(?:prefer\w*|si possible|plutot|sans obligation)\b", text) else filters
         section["foot"] = feet[0]
@@ -392,8 +430,10 @@ def hybrid_output(messages, raw, catalogue, use_model=True):
         result.setdefault("clarify", "filters.position")
     #never broaden a search when the model found a constraint but its explicit value is unresolved
     model_filters = data.get("filters") if isinstance(data.get("filters"), dict) else {}
-    age_unlimited = re.search(r"\b(?:peu importe|sans (?:exigence|limite|contrainte)|pas (?:de limite|besoin|exigence)|ne .*pas imposer).{0,30}\bage\b", text)
-    budget_unlimited = re.search(r"\b(?:sans|pas de|aucune|plus de)\s+(?:limite|contrainte)(?: de)? budget\b|\bbudget (?:libre|illimite)\b", text)
+    age_unlimited = bool({"min_age", "max_age"}.intersection(removed_filters(text)))
+    budget_unlimited = "max_budget_eur" in removed_filters(text)
+    if not position and re.search(r"\b(?:meneur de jeu (?:recule|bas|en retrait)|meneur recule|jeu au pied|a la relance)\b", text):
+        result.setdefault("clarify", "filters.position")
     if not budget_unlimited and "max_budget_eur" not in filters and re.search(r"\b(?:budget|plafond financier|millions?|euros?|meur|keur)\b", text):
         if "max_budget_eur" in model_filters or re.search(r"\b(?:budget|plafond financier)\b", text):
             result.setdefault("clarify", "filters.max_budget_eur")

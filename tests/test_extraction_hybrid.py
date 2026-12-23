@@ -106,6 +106,35 @@ class TestHybridExtraction(unittest.TestCase):
         self.assertEqual(self.extract("Je préfère des droitiers.", '{"intent":"out_of_scope"}', history),
                          {"intent": "refine", "preferences": {"foot": "Right"}})
 
+    def test_role_and_distribution_vocabulary(self):
+        for wording in ("costaud et bon à la relance", "fort physiquement et excellent en relance"):
+            data = self.extract(f"Je voudrais un défenseur central {wording} de Serie A, si possible gaucher.")
+            self.assertEqual(data["filters"], {"position": "CB", "league": "Serie A Enilive"})
+            self.assertEqual(data["preferences"]["foot"], "Left")
+            self.assertEqual(data["preferences"]["attributes"], ["Strength", "Short Passing", "Long Passing"])
+        self.assertEqual(self.extract("Je cherche un gardien bon à la relance")['preferences']['attributes'], ["GK Kicking"])
+        self.assertEqual(self.extract("Je veux un meneur de jeu de 29 ans ou plus avec de la vision")['filters']['position'], "CAM")
+        self.assertEqual(self.extract("Je veux un milieu central meneur de jeu avec de la vision")['filters']['position'], "CM")
+        self.assertEqual(self.extract("Je cherche un meneur de jeu reculé")['clarify'], "filters.position")
+        self.assertEqual(self.extract("Je cherche un gardien dans le style d'Ederson en Bundesliga")['intent'], "similar")
+        self.assertEqual(self.extract("Un joueur du style de Virgil van Dijk")['players'], [{"name": "Virgil van Dijk"}])
+
+    def test_selective_filter_removal(self):
+        history = [{"role": "assistant", "content": '{"intent":"recommend","filters":{"position":"CM","min_age":20,"max_age":27}}'}]
+        cases = [("Enlève la limite d'âge", {"min_age": None, "max_age": None}),
+                 ("Supprime l'âge maximum", {"max_age": None}),
+                 ("Retire la borne minimale d'âge", {"min_age": None}),
+                 ("Élargis à tous les championnats", {"league": None}),
+                 ("Retire la contrainte de club", {"club": None}),
+                 ("Peu importe le budget", {"max_budget_eur": None}),
+                 ("Je n'ai finalement pas de préférence pour le pied fort", {"foot": None})]
+        for wording, expected in cases:
+            with self.subTest(wording=wording):
+                result = self.extract(wording, '{"intent":"out_of_scope"}', history)
+                self.assertEqual(result['intent'], 'refine')
+                self.assertEqual(result['filters'], expected)
+        self.assertEqual(self.extract("Peu importe le pied fort", history=history)['preferences'], {"foot": None})
+
     def test_callback_in_dialogue(self):
         players = load_players()
         config = {"system_prompt": "Extract criteria."}
