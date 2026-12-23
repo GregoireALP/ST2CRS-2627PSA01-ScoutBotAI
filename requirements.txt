@@ -1,8 +1,9 @@
-pandas
-pyarrow
-rapidfuzz
-unidecode
-pydantic>=2.12,<3
+numpy==2.4.6
+pandas==3.1.2
+pyarrow==26.0.1
+rapidfuzz==3.14.7
+unidecode==1.4.0
+pydantic==2.14.4
 scikit-learn==1.9.1
 matplotlib==3.11.2
 threadpoolctl==3.8.0

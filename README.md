@@ -1,587 +1,145 @@
 # ScoutBot
 
-We are Anaëlle Pollart and Grégoire, two Master 2 Data & AI students at EFREI. We are building a football recruitment assistant for our Chatbots & Recommender Systems project.
+ScoutBot est un assistant conversationnel de recrutement footballistique développé par Anaëlle Pollart et Grégoire dans le cadre du module Chatbots & Recommender Systems de l'EFREI. Notre objectif est d'aider un entraîneur à rechercher des joueurs adaptés à un besoin sportif et à comprendre les recommandations à partir de données de scouting et de connaissances tactiques sourcées.
 
-Our flow is coach request → structured criteria → player search and tactical explanation. We have completed the player database, the Pydantic contract, the frozen extraction dataset, the final hybrid extractor, the recommendation engine, GMM player archetypes and tactical retrieval. We connect these modules in a local multi-turn chatbot with French template answers. We work by relay, without permanent ownership of modules. Our Streamlit interface (`app.py`) displays this dialogue with player cards, comparisons, pitch diagrams, radars, profile probabilities and sources. We completed our first functional evaluation and are preparing the independent replay after targeted corrections.
+## Fonctionnalités
 
-### Final extraction training results
+- Recommander des joueurs selon leur poste, leur âge, leur budget, leurs qualités et les préférences du coach.
+- Affiner une recherche au fil de la conversation et demander une précision si nécessaire.
+- Rechercher des profils similaires à un joueur et comparer deux joueurs à partir du catalogue.
+- Afficher les fiches des joueurs, les radars, le terrain et les probabilités des profils GMM.
+- Fournir des conseils tactiques liés au contexte et aux joueurs, avec les sources consultables dans l'interface.
 
-We completed the final QLoRA run on a Tesla T4 with FP16, 2,000 training targets, 240 validation targets and two epochs. The training took about 27 minutes, with average training loss 0.0308 and validation losses 0.0865 and 0.0844. We verified the saved adapter and the 300 frozen test targets against the original data.
+Quelques exemples de demandes en français utilisables dans ScoutBot.
 
-| Metric | Base Qwen | Fine-tuned Qwen |
-| --- | ---: | ---: |
-| Valid JSON | 14.7% | 73.3% |
-| Intent accuracy | 12.7% | 71.0% |
-| Exact match | 5.7% | 33.3% |
-| Item precision | 49.3% | 75.3% |
-| Item recall | 7.3% | 48.0% |
-| Item F1 | 12.7% | 58.6% |
+- « Je cherche un défenseur central de moins de 28 ans, bon dans les interceptions, à 30 millions maximum. »
+- « Et uniquement des gauchers. »
+- « Trouve-moi des profils similaires à Bukayo Saka. »
+- « Compare Haaland et Mbappé sur la finition et la vitesse. »
+- « Comment ressortir le ballon face à un pressing haut ? »
 
-On the 40 human test targets, exact match increased from 0% to 42.5%, and item F1 from 1.9% to 45.3%. We still have limitations in recommendation (2/75 exact match) and clarification (1/15 expected clarification recovered). The dialogue should validate the generated criteria and ask the coach for clarification when necessary. We will assess the integrated system separately.
+## Fonctionnement
 
-Our complete results are in `results/scoutbot_extraction_20261219_171459/resultats.json`. The saved adapter and executed notebook are stored locally in the ignored `models/scoutbot_extraction_20261219_171459/` directory. The base model is Qwen2.5-1.5B-Instruct at revision `989aa7980e4cf806f80c7fef2b1adb7bc71aa306`. The archive contains 18,464,768 trainable LoRA parameters and the tokenizer.
+Nous avons fusionné les notes EA FC 25 et les données de Transfermarkt pour constituer un catalogue de 804 joueurs. La jointure associe les noms normalisés, les dates de naissance et d'autres informations relatives aux joueurs, avec des corrections manuelles vérifiées. Les valeurs estimées sont prises au 27 septembre 2024.
 
-### Extraction optimization (V2 preparation)
+Nous avons adapté le modèle Qwen2.5-1.5B-Instruct avec QLoRA pour extraire les critères d'une demande. L'extraction hybride combine le LLM et des règles explicites pour identifier les critères footballistiques, résoudre les noms et conserver le contexte. Pydantic valide les requêtes structurées.
 
-The V1 results reveal a vocabulary and annotation coverage problem. The original training set contains 17 of the 40 allowed EA FC attributes, whereas the validation set includes the general passing rating PAS, absent from training. All twelve positions are represented. Only 16 training turns specify a minimum age, and 120 of 132 training clarification turns ask for player references. We observed 9 syntactically invalid and 71 schema-invalid outputs after V1 training; additional errors concern omitted or incorrectly translated qualities and incorrect player references. The low loss does not establish semantic accuracy.
-
-We preserve the original V1 adapter, corpus, manifest, historical prompts and reports. Our separate `data/training/extraction/supplement_v2.tsv` contains 200 AI-assisted proposed examples with varied, individually written coach requests, generated by `src/data/generate_extraction_supplement.py`: 160 single-attribute requests, 20 combinations and 20 clarification requests. All 40 attributes appear, with at least four examples per attribute. A separate `validation_attributes_v2.tsv` contains 40 independently worded single-attribute requests, one per attribute. No normalized exact message overlaps V1 or the other new set. Each row was proposed for review and approved by Anaelle before being included in the experiment. The new data are kept outside the frozen V1 corpus.
-
-The optimization notebook `notebooks/04_qlora_optimization.ipynb` compares the original inference configuration with two new configurations on the 240 historical validation targets and 40 complementary attribute targets. These use an explicit French-to-EA-FC glossary, the real contract and catalogue labels, exact normalization of supplied values and a single retry guided by Pydantic error messages. The second adds two demonstrations selected from V1 training. The reusable module `src/extraction_optimization.py` provides the prompts, generation, error repair and metrics. We score syntax, schema compliance, raw and final outputs, intention, exact match, criterion precision/recall/F1, clarification and error breakdowns by intention and criterion. Our predetermined selection score assigns 75% to the historical score (recommendation exact match counted twice, recommendation criterion F1, global exact match and global criterion F1) and 25% to exact attribute-set accuracy on the complementary validation. We report each attribute and the 23 missing from V1 training separately. The complementary accuracy target is 70%. We exclude candidates that lose more than five percentage points in global validity, intention accuracy non-recommendation per-intent exact match or complementary attribute accuracy.
-
-If the best validation configuration falls short of our indicative goals, we continue QLoRA from V1 once with the best enhanced prompt, the complete frozen training set and the approved supplement presented twice (2,400 pairs per epoch, 400 supplemental presentations or 16.7%). The complementary validation is held out from training. We retain rank 16 and the original adapter projections, use one epoch, learning rate 1e-4, microbatch 2 and gradient accumulation 8 (effective batch 16), cosine schedule and answer-only loss. We check the longest encoded pair and retain all tokens. Validation selects between the inference-only candidates and the continued adapter. We save the selected configuration and verify identical adapter weights and record raw and final response differences across eight historical and eight complementary validation targets before evaluating the 300 historical test targets. No configuration is tuned on those targets. A fresh human evaluation is planned at step 11.
-
-To reproduce the optimization, open the new notebook on a Colab T4 GPU and upload the original V1 ZIP, the approved `supplement_v2.tsv`, the approved `validation_attributes_v2.tsv` and the matching `src/extraction_optimization.py` together. The notebook clones the frozen base repository revision, checks the uploaded Python module fingerprint and rejects unapproved rows from either new set before loading the model. This also allows the notebook to run before our local changes are published. It records validation results, backs up the continued adapter immediately after training if needed, backs up the selected adapter and downloads a final archive containing the selected configuration, weights, tokenizer, source module, both new TSVs and detailed results.
-
-Anaelle approved both new sets and completed the Colab T4 run in FP16. The continued adapter reached 83.8% exact match and 93.2% criterion F1 on historical validation, compared with 70.8% and 82.8% for V1. Complementary attribute-set accuracy increased from 15.0% to 82.5%. Our predefined non-regression rule retained V1 because out-of-scope exact accuracy fell from 100% to 90% (two errors in 20 targets). The selected V1 adapter reproduced its historical test scores and all 16 reload outputs. We subsequently evaluated the continued adapter on the same 300 historical test targets without further training, because its validation gains warranted a closer comparison. V2 reached 99.0% schema validity, 76.7% intent accuracy, 36.3% exact match and 58.1% criterion F1 (V1: 73.3%, 71.0%, 33.3%, 58.6%). Both achieved 2/75 exact recommendations and 30/30 out-of-scope targets. Attribute-list accuracy improved from 4/68 to 11/68, with substantial overprediction of attributes. We preserve the initial selection and require independent evaluation at step 11 before drawing conclusions about generalization. We keep the original selection and detailed results in `results/extraction_v2.json`.
-
-### Hybrid extraction
-
-Our diagnostic found 290 correct raw V2 intentions out of 300, but 67 of 70 repair attempts changed the intention to refine, often with no usable criteria. We also found strongly correlated synthetic training structures, rare minimum-age bounds and few multi-attribute recommendations. We keep the continued V2 adapter and introduce `src/extraction_hybrid.py`. Our method uses one generation, explicit constraints from regular expressions, football vocabulary, catalogue matches, and the model's intention and supported semantic interpretation. We check the existing Pydantic contract and catalogue, preserve valid references, and request clarification for unresolved or unsupported exclusions. The existing dialogue accepts `extract_hybrid` through its extractor callback. The legacy extraction module remains available for reproducible comparison.
-
-We prepared 100 development and 50 held-out questions, with individual AI-assisted wording, separate dialogue histories, mixed constraints, negative statements, roles and PlayStyles. Anaelle reviewed and approved both corrected TSVs in `data/training/extraction/`. Their fingerprints are checked by `src/extraction_hybrid_evaluation.py`. On development, rules alone achieved 97% exact match after development adjustments; this is a development result. We reused the saved 300 V2 historical predictions for a retrospective comparison, with no new generation. The four methods (current, normalization, rules, hybrid) achieved exact match 36.3%, 36.3%, 27.3%, 47.7% and criterion F1 58.1%, 65.4%, 64.5%, 82.6%. Hybrid recommendation exact match increased to 26.7%, but strict filter compliance on returned players fell from 87.3% to 81.6%, and mean overlap recall against the reviewed request's top five fell from 49.3% to 48.1%. This proxy is conditional on the catalogue and does not establish human relevance. We retain the preliminary retrospective and the subsequent general safety checks in `results/extraction_hybrid.json` (section `retrospective`). We fixed the methods before evaluating the held-out test.
-
-To reproduce the new evaluation, open `notebooks/05_hybrid_extraction.ipynb` on a Colab T4. Upload the exact continued `scoutbot_optimization_20261219_184855_candidate_backup.zip`, the two approved hybrid TSVs and the three modules `extraction_optimization.py`, `extraction_hybrid.py`, `extraction_hybrid_evaluation.py`. The notebook verifies adapter weights, configuration, module and question fingerprints, generates each initial response once, saves intermediate predictions and a development backup, and evaluates all four fixed methods on the separate test. We keep our historical results and do not retrain. The final evaluation archive contains reports, source and configuration. Our Colab T4 evaluation completed without errors. On the 50 held-out, human-reviewed questions, current / normalization / rules / hybrid reached 56 / 56 / 82 / 90% exact match and 73.4 / 83.6 / 94.0 / 97.9% criterion F1. Hybrid achieved 100% schema validity and intent accuracy, 26/30 exact recommendations, and 5/5 expected clarifications. Its 150 returned players all satisfy the reviewed strict filters; mean oracle Recall@5 is 94.8%, with one prudent abstention. The five errors concern two omitted tactical roles, one omitted shot-power attribute, one unresolved maximum age and one ambiguous club reference. Results and raw predictions are saved in `results/extraction_hybrid.json`. We selected the hybrid extractor for integration, with fresh end-to-end human scenarios at step 11.
-
-### Final extraction results and handoff
-
-Our results use different evaluation sets. We report each separately. The historical 300 targets have been exposed during diagnosis; the hybrid results on them are retrospective. The 100 new development questions were used to adjust the rules. The 50 new test questions were held out until the methods were fixed, with AI-assisted wording and human-reviewed annotations.
-
-| Historical test (300 targets) | Schema valid | Intent | Exact match | Criterion F1 | Exact recommendations |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Base Qwen | 14.7% | 12.7% | 5.7% | 12.7% | 0/75 |
-| QLoRA V1 | 73.3% | 71.0% | 33.3% | 58.6% | 2/75 |
-| Continued QLoRA V2, legacy repair | 99.0% | 76.7% | 36.3% | 58.1% | 2/75 |
-| V2 hybrid, retrospective | 100% | 97.7% | 47.7% | 82.6% | 20/75 |
-
-On the historical validation of 240 targets, V1 and continued V2 achieved 70.8% and 83.8% exact match, 82.8% and 93.2% criterion F1. Accuracy on the separate 40-attribute validation rose from 15% to 82.5%. These are validation results.
-
-| New set and method | Schema valid | Intent | Exact match | Criterion F1 | Exact recommendations |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Development (100), V2 legacy | 99% | 92% | 66% | 83.3% | 35/60 |
-| Development, normalization | 93% | 92% | 66% | 89.8% | 35/60 |
-| Development, rules | 100% | 100% | 97% | 99.5% | 57/60 |
-| Development, hybrid | 100% | 98% | 95% | 98.7% | 57/60 |
-| Held-out test (50), V2 legacy | 100% | 86% | 56% | 73.4% | 10/30 |
-| Held-out test, normalization | 86% | 86% | 56% | 83.6% | 10/30 |
-| Held-out test, rules | 100% | 94% | 82% | 94.0% | 25/30 |
-| Held-out test, hybrid | 100% | 100% | 90% | 97.9% | 26/30 |
-
-For our final hybrid, 150/150 returned recommendations satisfy the reviewed strict filters on the held-out test; 147 of 155 reference top-five player positions are recovered (mean recall 94.8%). This is a ranking comparison using our own recommender with the reviewed criteria. It also accounts for a prudent abstention on one actionable question. We still need human judgement of player relevance and natural conversations in step 11. The historical retrospective filter compliance of 81.6% remains a limitation. We do not change any test annotation or tune the final extractor after inspecting the held-out results.
-
-#### Evaluation evidence
-
-We keep four executed notebooks for the final project: `02_qlora_extraction.ipynb` (V1), `03_player_archetypes.ipynb` (GMM), `04_qlora_optimization.ipynb` (V2 and its additional test), and `05_hybrid_extraction.ipynb` (hybrid comparison). Their original numerical outputs, figures and tables are visible. We archive the early technical pilot locally and retain its published result report. Colab-only upload, download and progress widgets were removed from the published notebook outputs; original executed notebooks remain in the local archive.
-
-We grouped the 27 newly prepared result files into two reports, keeping individual predictions, metrics, parameters, ranking details and historical comparisons. `results/extraction_v2.json` contains the run configuration, training, validation variants, original selection and both historical tests. `results/extraction_hybrid.json` contains the run configuration, retrospective analysis, development and held-out test, each with timing, saved predictions and method results. We archived the three redundant comparison CSV tables and the duplicated selected inference configuration with all original files. The `archived_originals_sha256` fields record the original file fingerprints. Existing V1, pilot, GMM and RAG results are unchanged.
-
-We can reproduce the held-out hybrid scores and recommendation rankings from the stored predictions without a GPU or a new training run:
-
-```python
-import json
-from pathlib import Path
-from src.criteria_schema import load_catalogue
-from src.extraction_hybrid_evaluation import load_questions, score_method
-from src.recommender import load_players
-
-report = json.loads(Path("results/extraction_hybrid.json").read_text(encoding="utf-8"))
-questions = load_questions(Path("data/training/extraction/hybrid_test.tsv"))
-reproduced = score_method(questions, report["test"]["saved_predictions"],
-                         "hybrid", load_catalogue(), load_players())
-assert reproduced["metrics"] == report["test"]["methods"]["hybrid"]["metrics"]
-```
-
-#### Retrieve and load the final adapter
-
-We keep a single distributable adapter in [`artifacts/extraction_v2/`](artifacts/extraction_v2/), with its exact fast tokenizer, PEFT configuration and evaluated inference prompt. The 73,911,112-byte LoRA tensor file is 70.5 MiB, below GitHub's 100 MiB per-file limit; GitHub warns above 50 MiB. The folder is about 81.4 MiB including the tokenizer. We use a normal GitHub Desktop commit and pull, without Git LFS or a separate archive. Only this final adapter is intended for Git; historical backups, downloaded base model weights and caches remain local. [GitHub file size limits](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github).
-
-After pulling `main`, use the project venv. If GPU PyTorch is not already installed, follow the [PyTorch installation instructions](https://pytorch.org/get-started/locally/) for the machine's CUDA version, then install the optional inference requirements. These pins match our Colab evaluation. The base requirements remain available on their own for other project modules. The pinned bitsandbytes version has a [Windows x86-64 wheel](https://pypi.org/project/bitsandbytes/0.49.2/#files). Check CUDA availability and dependency compatibility in the project venv.
-
-```powershell
-.\venv\Scripts\python.exe -c "import sys, torch; print(sys.executable, torch.cuda.is_available())"
-.\venv\Scripts\python.exe -m pip install -r requirements-llm.txt
-.\venv\Scripts\python.exe -m pip check
-.\venv\Scripts\python.exe -m unittest discover -s tests -q
-```
-
-The loader verifies the adapter and configuration fingerprints, downloads the pinned public base model into `models/hf/` on first use, loads the evaluated fast tokenizer locally and returns the callback accepted by our dialogue loop. Once the base is cached, inference can run offline. On CUDA we use the evaluated NF4 loading and precision selection; CPU uses a full-precision base and requires more memory. We verified real CPU inference on Anaëlle's machine (32 GB RAM, around 11.6 GiB free before loading, PyTorch 2.16.0+cpu). The base weights occupy about 3.09 GB on disk. The first download and load took 131.81 s. Three individual requests took 39.04, 34.39 and 37.79 s. The third request required clarification about the goalkeeper's kicking quality. GPU loader validation on Grégoire's machine and the final conversation evaluation remain necessary. We verified identical token IDs for the 150 prompts against the original tokenizer.
-
-```python
-from src.criteria_schema import load_catalogue
-from src.dialogue import answer, new_state
-from src.extraction_model import load_extractor
-from src.recommender import load_players
-from src.archetypes import load_archetypes
-from src.tactical_rag import retrieve
-
-catalogue = load_catalogue()
-players = load_players()
-archetypes = load_archetypes()
-extract = load_extractor(catalogue)
-state = new_state()
-
-result = answer("Je cherche un gardien de moins de 27 ans.", state, extract, players, catalogue,
-                archetypes=archetypes, retrieve=retrieve)
-print(result["reply"])
-```
-
-Load the model and catalogue once per application and keep a separate conversational `state` per coach. The callback applies `v2_few_shot` and uses one greedy generation with hybrid postprocessing. Keep the existing Pydantic and catalogue checks in `dialogue.answer`, including clarification and `update_search` before ranking. Do not call the legacy `extract_message` or legacy JSON retry for the final model. The JSON contract and recommendation scoring remain shared and stable.
-
-### Run the chatbot in a terminal (step 9)
-
-After installing the inference requirements from the previous section, run the following command at the repository root in the project venv.
-
-```powershell
-.\venv\Scripts\python.exe -B -X utf8 -m src.dialogue
-```
-
-Type French coach requests and enter `/quit` to exit. The terminal checks the pinned local snapshots first and prepares Qwen, the tactical index and both tactical models at startup, before the conversation. The first run downloads missing resources; later runs reuse the caches. CPU generation takes tens of seconds per model call on our test machine. After the resources have been downloaded, set `$env:HF_HUB_OFFLINE='1'` and `$env:TRANSFORMERS_OFFLINE='1'` to run offline. For GPU inference, install the CUDA-compatible PyTorch build for the machine in the same project venv. On Windows, the terminal temporarily aligns the native console output code page with Python's UTF-8 mode during resource loading, then restores it. This addresses the decoding error caused by the bitsandbytes hardware probe in a French OEM-encoded console.
-
-We keep two histories in `new_state()`. `history` records the visible coach and ScoutBot messages. `messages` records the structured extraction context, with the last six pairs and the active search supplied to the model. The active Pydantic request, unfinished request and missing field allow us to complete clarifications, keep existing criteria during refinements, and preserve the search through thanks or tactical advice. An explicit new search clears the search context. We store the displayed player IDs in order, so the coach can compare the first two or ask about a previously suggested player. The regular expressions for everyday messages draw on TP1; the learned extractor handles recruitment language, with the same validated hybrid configuration. We continue to use percentile ranking and cosine similarity inspired by TP5 and TP6.
-
-When a coach expresses an undefined age condition such as a young, younger or veteran player, the dialogue asks for the corresponding maximum or minimum age using the existing `clarify` field. We preserve the position, budget and requested qualities in the pending request until the coach supplies the bound. Explicit age limits and ranges are kept; a clearly stated exact age can be represented by equal minimum and maximum values. An explicitly optional condition such as “pas forcément jeune” does not impose an age filter. We use age as a requested filter and avoid treating it as a measurement of actual playing experience. The clarification is applied at the dialogue boundary, preserving the evaluated hybrid extractor and historical evaluation reports.
-
-We display the ranking score, useful EA FC ratings, PlayStyles, foot and alternative positions. We describe informative profile tendencies in football vocabulary and group repeated archetypes; single-component groups add no distinction to a player description. The 60% threshold is only a way to word a dominant tendency; probabilities and percentiles remain available in the returned data. We preserve the recommender scores. A missing market value is marked as an unverified budget. Similarity uses the established standardized ratings; it only uses preferred foot to break ties and cannot reweight other preferences. Tactical advice uses the original message and context, the frozen V2 retrieval configuration, and the existing search vocabulary to check whether a retrieved card explicitly covers the topic. For a question about a back three, we recognize both the 3-5-2 and 3-4-3, insert the referenced player's actual position and informative profile into the query, and ask which formation the coach intends when necessary. We retain the referenced player and the previously retrieved passages (`tactical_ids` and `tactical_sources`) through clarifications. A short explicit selection of an already supported topic reuses its card and original retrieval metadata. New topics and substantive questions use retrieval, with the player context and a complete query for short selections; an independent search or another comparison clears the previous tactical exchange. We include the retrieved passage in the reply and supply its reference and URL in the `sources` data. We ask for more detail when evidence is insufficient. This conservative rule may miss paraphrases. For some covered principles we show the relevant catalogue ratings as indicative qualities, including endurance and reactions for pressing. For a central defender in a back three, we use the recorded preferred foot to suggest a side to try and show passing and defensive awareness ratings as scouting reference points. These are conditional suggestions based on the catalogue and tactical cards; we do not infer actual match performance from these ratings. Anaëlle confirmed on 22 December 2026 that we completed the human review of the original 30 tactical cards. We retain the original review metadata for reproducibility of the historical retrieval evaluations.
-
-The result dictionary contains `reply`, `request` (Pydantic), `results` (ranked or comparison DataFrame), `clarify`, `player_ids`, `player_details` (original catalogue rows), `radar` (EA FC summary and goalkeeper ratings), `archetypes` (probability DataFrames indexed by ID) and `sources` (retrieved passages). We also return `display_reply` (a short introduction or comparison conclusion for the interface), `explanations` (qualities and notes indexed by player ID), `reference` (the similarity reference row), `comparison_attributes`, `comparison_search` and `comparison_priorities` (explicit qualities highlighted in the comparison). The original full terminal reply and result fields remain available. The RAG uses cached models and index, loaded lazily when called through the Python API and prepared at startup by the terminal. Tests use an injected extractor and retrieval callback; this allows us to test the dialogue without downloading Qwen. The real CPU checks are separate from the independent evaluation in step 11.
-
-### Streamlit interface (step 10)
-
-We run the interface from the repository root with `python -m streamlit run app.py`, using the project venv after installing `requirements-llm.txt`. On Windows, Anaëlle uses `.\venv\Scripts\python.exe -B -X utf8 -m streamlit run app.py`. `app.py` loads the resources once with `st.cache_resource` and keeps one `new_state()` per browser session.
-
-Each assistant turn stores the short reply and its structured data. Our player cards show the original order, score or similarity, catalogue information, requested qualities and explanatory notes. Secondary positions are marked explicitly. Comparisons show the notes side by side and summarise the observed differences, recalling the existing shortlist order when both players belong to the active selection. Hard constraints and preferences appear separately in the sidebar, including during clarification.
-
-The coach can switch between players, the pitch, radar and GMM profiles. Only the selected view is drawn. The pitch illustrates primary positions using numbered markers and a separate legend. The radar uses a 0 to 100 scale, supports one or two players, and includes the reference in similarity searches. Field-player and goalkeeper ratings are displayed separately, and missing ratings are reported. The stacked GMM bars use the stored probabilities; their labels are shown to one decimal place. A probability of 100% in a single-component position family follows from the model structure. Changing a view or radar selection uses the stored turn and has no additional extraction or ranking call. The green theme and the permanent data notes remain available, as do the examples and new conversation button.
-
-We checked the existing GMM labels against catalogue means of the players assigned to each primary component. In the central midfield family, the defensive component has mean interceptions of 78.8 versus 58.6 for the creative component (relative to overall, -2.0 versus -22.4). In the wide family, mean defensive support minus finishing is -11.9 for the support component and -41.7 for the attacking component. These are relative statistical tendencies; the labels do not establish actual match roles, and the defensive midfield label covers central midfielders with several primary positions. We preserve all components and memberships.
-
-Our similarity explanations choose relevant attributes for the reference position, taking account of shared strengths, numerical proximity and explicit preferences. Cosine similarity and the ranking remain unchanged. Our formation advice uses retrieved passages and relates them to the player's recorded positions, preferred foot and relevant scouting ratings. Suggested roles are hypotheses to check on the pitch. When the coach names a formation, we exclude other formation cards from the answer, even when shared vocabulary matches them. The retrieval configuration, underlying ratings and historical evaluation results remain unchanged.
-
-We checked the complete seven-turn recruitment, clarification, foot preference, comparison, 4-3-3 advice, Pedri similarity and budget-refinement scenario with the actual local CPU model in Chrome. The final budget refinement retains Pedri and puts Vitinha first (82.4% similarity, estimated value €55m). We also checked a named comparison, the back-three formation clarification and standalone pressing advice after resetting the conversation. A direct question about Pedri in a 4-2-3-1 does not retrieve the matching card in the frozen shortlist; specifying the double pivot retrieves T18 and supports a conditional midfield suggestion. This illustrates both the available tactical knowledge and the remaining retrieval limitation. The independent evaluation remains step 11.
-
-Our full regression suite passed 133 tests in 140.040 s. After the final targeted changes, the dialogue suite passed 24 tests in 48.902 s and the interface suite passed five tests in 26.109 s. The latter uses Streamlit AppTest and a scripted extractor to check the structured cards, comparison, reference radar, graphic selection, source history and reset. We use the real browser and actual model checks described above to complement these technical tests.
-
-After Anaëlle's final visual review, we restored Streamlit's responsive wide layout, with the messages and input aligned. The cards separate the catalogue fields and label the recommendation score, general EA FC rating, similarity with the named reference, and individual attribute ratings. The sidebar explains these values. We display the pitch, radar and GMM charts as SVG, preserving vector lines and labels at the same display widths (290, 380 and 550 pixels on a wide screen). The GMM legend wraps compactly, and labels that round to 0.0% are omitted while their original probabilities remain in the bars.
-
-Recommendation cards highlight every explicitly requested attribute and display up to six additional scouting ratings in a separate group. We use the existing role and archetype feature lists for the requested position, or the player's primary position when no position was specified. We keep a fixed feature order across players, exclude duplicate attributes and labels, and show fewer supplementary ratings when the relevant set is already covered by the request. This gives the coach a view of strengths and weaknesses without changing the recommendation score or ranking. Similarity cards keep their comparative attribute presentation with the named reference.
-
-We checked this last card adjustment with the actual recommendation catalogue in Chrome for striker, centre-back, central midfielder and goalkeeper searches, using scripted extraction to isolate the presentation. All 31 targeted Streamlit and dialogue tests passed in 44.574 s, including checks of the displayed ratings and the unchanged ranking results.
-
-We checked the actual browser rendering at widths of 1920, 760 and 420 pixels with the real catalogue, ranking and GMM data and a scripted extractor to isolate the presentation. The charts were served as SVG without embedded raster images and the cards had no horizontal overflow. All 29 targeted dialogue and Streamlit tests passed in 68.668 s. No model or ranking change was needed.
-
-On a CUDA 13.2 build of PyTorch, bitsandbytes 0.49.2 ships no CUDA 13.2 binary; we set `BNB_CUDA_VERSION=130` before launching so that it loads its CUDA 13.0 library. On Grégoire's RTX 3050 6 GB laptop GPU, Qwen loads in 13.4 s with 1.7 GB of allocated memory and one extraction takes about 5–7 s, against about 30–40 s on CPU.
-
-### Display replies in Streamlit (step 10)
-
-`reply` is ready to display as French Markdown. We keep the general data limitations in `DATA_NOTES` from `src.dialogue` for permanent display in a sidebar. Market values are Transfermarkt estimates at 27 September 2024, EA FC ratings are scouting assessments, and tactical cards provide general guidance. Missing values and specific tactical hypotheses still have an appropriate warning in the reply.
-
-We render `display_reply` together with the structured views and use the source dictionaries directly. Each source contains `id`, `title`, `source`, `url`, `passage`, retrieval scores and review metadata. Source references are returned separately from the reply text, including for a clarification that reuses a previous card. We store the reply and its sources together in the visible UI history after each coach submission. This preserves the sources of each assistant turn when Streamlit reruns.
-
-```python
-import streamlit as st
-from src.dialogue import DATA_NOTES
-
-#sidebar shown throughout the conversation
-with st.sidebar.expander("À propos des données", expanded=True):
-    for note in DATA_NOTES:
-        st.write(note)
-
-#after answer() returns for a new coach message, store the assistant turn once
-message = {"role": "assistant", "content": result["reply"], "sources": result["sources"]}
-st.session_state.setdefault("chat_history", []).append(message)
-
-#render the stored assistant message
-with st.chat_message("assistant"):
-    st.markdown(message["content"])
-    if message["sources"]:
-        with st.expander("Sources"):
-            for source in message["sources"]:
-                st.markdown(f"- [{source['title']} — {source['source']}]({source['url']})")
-```
-
-We ran the following conversation with the actual Qwen V2 adapter, real catalogue, GMM and tactical retrieval on CPU. The first request asked for a midfielder and led to a position clarification (29.19 s). The second specified CDM, under 25 and at most €15m (39.93 s): our frozen catalogue has no matching player. The third increased the budget to €20m and expressed a left-foot preference (39.85 s). We retained the age and position constraints and returned five candidates, with Matt O'Riley and Angelo Stiller first. The coach then asked who fits a high press; we retrieved T22 (FIFA Training Centre), showed their endurance and reactions ratings and explained that the mean of these two ratings favours Maxence Caqueret on these individual proxies (5.19 s including tactical resource loading). The comparison of the first two took 0.07 s, and thanks/farewell took under 0.01 s. This check illustrates the actual data coverage and conversational integration; it is a technical scenario rather than an independent quality estimate.
-
-A second real CPU conversation requested a player similar to Rodri within €45m (34.36 s). The dialogue asked whether the coach meant the Manchester City or Real Betis player. The short answer specifying Manchester City completed the search (40.20 s), retained the €45m limit and returned five similar profiles, led by Sergej Milinković-Savić and Leon Goretzka. Comparison by ordinal took 0.10 s. A standalone question about a low block retrieved T24 and its Coaches' Voice source (5.17 s including tactical resource loading), while keeping the similarity search active. After Anaëlle's terminal review, we repeated the same initial request with the real local model (29.503 s). The exact club answer now uses the catalogue and Pydantic directly, taking 0.156 s (previously 40.20 s) with identical five player IDs and similarity scores. Clear isolated budget, age, foot, club or league clarification answers can also bypass generation; more complex messages still use the validated hybrid extractor. The ordinal comparison took 0.142 s and the contextual back-three question returned T19 and T20 with sources in 0.612 s after preloading. We measured a cached Qwen load of 25.945 s and tactical resource preparation of 8.556 s in this run; loading times vary, and preloading shifts tactical startup cost before the conversation. Each tactical resource had one cache miss and was reused. These checks complement the historical module evaluations; our final independent human evaluation remains planned for step 11.
-
-During Anaëlle's final review, she found that a specific 3-5-2 follow-up sometimes failed despite the preceding answer including the corresponding card. We reproduced this with Hiroki Ito: the first search returned T19 and T20, but the short follow-up returned T20, T03 and T02. We now reuse the already supported topic when the coach explicitly selects it. A real CPU conversation compared Hiroki Ito and William Saliba, selected Ito for a back-three question (T19 and T20, 1.462 s), then selected 3-5-2 (T19, 0.085 s), 3-4-3 (T20, 0.067 s) and 3-5-2 again (T19, 0.063 s). Each clarification kept Ito's ID and used its previous card without another inference or retrieval call. A new low-block question retrieved T24 in 0.448 s, and a short clarification reused T24 in 0.097 s. Ito's recorded left foot, short passing 77/100, long passing 80/100 and defensive awareness 83/100 support the conditional suggestion to try him on the left of the back three. We also explicitly keep the PEFT adapter on the existing CPU device map during CPU loading, after observing an automatic redispatch failure when memory was limited. Model weights, FP32 CPU precision, prompt and GPU loading configuration remain the same.
-
-At the end of step 9, our local regression suite ran 123 tests successfully in 56.848 s after the qualitative age clarification, following 120 passing tests after the presentation-only changes, 119 after the tactical continuity correction, 118 after the first refinements and 116 after the initial integration. The suite covers the frozen previous modules, conversation history, clarification and refinement, qualitative and explicit age requests, unknown values, player references, recommendation scores and archetype data, invalid input, mixed requests and real tactical retrieval. The real CPU checks also confirmed that “jeune attaquant rapide à moins de 30 millions” asks for a maximum age while retaining ST, pace and the strict €30m budget. We confirmed the younger-player refinement, experienced-player clarification and immediate search when the maximum age is explicit. The tests also check the player selected after comparison, several formation clarifications, a new tactical topic, a different player, source URLs in the returned metadata and their absence from the reply, permanent data notes, and a single retry of an abnormal empty response from an otherwise populated Chroma index. The retry uses the same query vector and retrieval settings. `pip check` reported no broken requirements. We also verified the terminal entry point with the real cached model in an offline Windows console initially using code page 850, a greeting and `/quit`. Both resource loaders completed without the decoding error; the initial code page was restored and the process exited with code 0. Anaëlle subsequently confirmed the encoding correction, the conversational tests and the clean terminal presentation. The terminal and Python API remain available alongside the Streamlit interface.
-
-## Setup and checks
-
-We use Python 3.11.9 and our existing project venv. Our local requirements cover data preparation, validation, player archetypes and tactical retrieval. GPU training dependencies belong to Colab, not the local environment.
-
-```powershell
-.\venv\Scripts\python.exe -m pip install -r requirements.txt
-.\venv\Scripts\python.exe -B -X utf8 -m src.data.check_extraction_dataset
-.\venv\Scripts\python.exe -B -X utf8 -m unittest discover -s tests
-```
-
-We install requirements only when needed. The checker verifies the frozen data, schema, catalogue references, dialogue updates, partitions and real review decisions. It updates one summary report. It does not recreate old review tables or write per-turn diagnostic reports.
-
-## Tactical retrieval
-
-We use a small French knowledge base for tactical advice and recruitment explanations. The original 30 cards in `data/tactical/cards.tsv` cover roles, formations, defensive and attacking principles, and transitions. The 23 December extension adds two defensive corner cards, bringing the current corpus to 32. Each document includes a stable ID, category, position, role, system, source URL and review status. We consulted the linked Coaches' Voice and FIFA Training Centre materials on 19 December 2026 and wrote short French summaries with AI assistance. The scouting qualities in the cards are qualitative interpretations. The linked publications remain with their original publishers. The original source documents are not distributed. All cards and question annotations initially had the status `proposed_ai`. Anaëlle confirmed the completed human review of the tactical cards on 22 December 2026. We record this confirmation here and preserve the original metadata and corpus fingerprint used in the historical evaluations.
-
-Our selected embedding model is [multilingual-E5-small](https://huggingface.co/intfloat/multilingual-e5-small), a 12-layer multilingual model with 384-dimensional vectors, a 512-token limit, and approximately 471 MB of safetensors weights (MIT licence). We use its recommended `query: ` and `passage: ` prefixes, including for French. It is trained for question-to-passage matching, runs on CPU and has the same approximate weight size as our first model, [multilingual MiniLM](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2). One short card is one passage, with its title included. We check the token limit before indexing. We normalize vectors and use [ChromaDB](https://cookbook.chromadb.dev/core/collections/) with cosine distance. Similarity is one minus distance.
-
-Our optimized index combines the title, category, role, position labels, formation and a separate vocabulary of football synonyms in `data/tactical/search_terms.tsv` with the original card text. We propose these search terms with AI assistance, and keep the original sourced passage for the answer. We revised T16 using the FIFA Training Centre analysis of [the role of the number nine](https://www.fifatrainingcentre.com/en/fwc2022/technical-and-tactical-analysis/the-role-of-the-number-9--more-goals-yet-fewer-attempts.php), especially the timing and direction of runs behind the defensive line.
-
-We combine 65% min-max-scaled dense similarity and 35% word TF-IDF cosine similarity (word unigrams and bigrams, accent normalization, scaled by the highest lexical score for that query). We retrieve all 30 candidates from ChromaDB, select the three highest combined scores, then reorder these candidates using [a multilingual MiniLM cross-encoder](https://huggingface.co/cross-encoder/mmarco-mMiniLMv2-L12-H384-v1). It jointly reads the question and enriched passage and produces an uncalibrated ranking logit. It has approximately 471 MB of additional weights, supports French and runs on CPU with our existing Sentence Transformers dependency. Its revision is pinned in the code. We return only shortlisted passages with dense cosine similarity of at least 0.80. We keep the original dense similarity, hybrid ranking score and cross-encoder logit as separate values.
-
-```powershell
-.\venv\Scripts\python.exe -m pip install -r requirements.txt
-.\venv\Scripts\python.exe -X utf8 -m src.tactical_rag "Comment utiliser un faux neuf ?"
-.\venv\Scripts\python.exe -X utf8 -m src.evaluate_tactical_rag
-.\venv\Scripts\python.exe -X utf8 -m unittest discover -s tests
-```
-
-The first run downloads the two public models. The revisions are pinned in the code and the weights and generated ChromaDB index are stored under the ignored `models/` directory. After downloading, we can set `HF_HUB_OFFLINE=1` to run entirely offline. The corpus and searchable vocabulary fingerprint determines which collection we reuse. Our retrieval function `retrieve(query, top_k=3)` returns ranked passages with source metadata and the three scores, or an empty list when no shortlisted candidate meets the threshold. During integration, the dialogue can use the original tactical question or the recruitment context to retrieve passages and cite their links. Ambiguous questions may still require clarification.
-
-We prepared 38 coach queries in `data/tactical/questions.tsv`. The expected IDs were set before running the embedding model. We report the mean fraction of relevant cards recovered in the first three results (Recall@3), the fraction of correct first results, the effect of the similarity threshold, and the number of ambiguous and out-of-scope queries rejected. We compared three runs on the same questions and cards. Results are provisional and this is our development evaluation, because we selected the method and threshold using these queries.
-
-| Method | Recall@3 | Top-1 relevance | Out-of-scope rejected | Ambiguous rejected |
-| --- | ---: | ---: | ---: | ---: |
-| MiniLM cosine, threshold 0.35 | 38.3% | 30.0% | 3/5 | 1/3 |
-| E5 cosine, threshold 0.75 | 51.7% | 23.3% | 0/5 | 0/3 |
-| E5 + TF-IDF, threshold 0.80 | 58.3% | 33.3% | 4/5 | 0/3 |
-
-The initial version at commit `9015f6c` is our fixed reference. We optimized on the same development questions, preserving their IDs and annotations. The additional results are:
-
-| Method | Recall@3 | Top-1 relevance | Out-of-scope rejected | Ambiguous rejected |
-| --- | ---: | ---: | ---: | ---: |
-| Enriched E5 cosine | 68.3% | 43.3% | 4/5 | 0/3 |
-| Enriched E5 + character TF-IDF (25%) | 71.7% | 46.7% | 4/5 | 0/3 |
-| Enriched E5 + word TF-IDF (35%) | 78.3% | 46.7% | 4/5 | 0/3 |
-| Enriched E5 + word TF-IDF + cross-encoder top 3 | **78.3%** | **56.7%** | **4/5** | **0/3** |
-
-Our final threshold leaves Recall@3 at 78.3%. We recover all expected passages for 23 of 30 queries and one of two for Q19. The optimized approach retrieves the covering centre-back, the regista and the false nine (Q03, Q09, Q14), which were missed by the first version. Q05 and Q07 lose previously retrieved targets, and Q11, Q22, Q23 and Q27 remain misses. For Q19, the 3-5-2 card is retrieved but the wing-back card is absent. We retain the annotations while the binôme reviews them.
-
-We correctly reject weather, cooking, recent match results and club budget questions, while the Champions League tie-break question is still accepted. None of the three ambiguous questions is rejected. We observed that raising the similarity threshold to 0.82 rejects one ambiguous question, but lowers Recall@3 to 75% and rejects one answerable question. A cross-encoder score threshold also rejects too many answerable questions. These scores are uncalibrated. At step 9, we will consider the active search context, ask about the position, formation, phase of play or tactical objective when the coach's question is underspecified, and decline requests for competition regulations or current results that our corpus does not cover. When retrieval returns no suitable passage, we will ask for clarification or state the coverage limit. For example, a generic request for the best formation should lead to a question about the coach's playing style and available players. We will test these cases with the integrated dialogue. At this stage, we identified the need for human review and independent questions before reporting a validated performance estimate. The later confirmation of the card review is documented above.
-
-The full ranked IDs, scores, accepted IDs and comparison summaries are saved in `results/tactical_retrieval_v2.json`. The published reference `results/tactical_retrieval.json` and the initial model baselines `results/tactical_minilm.json` and `results/tactical_e5_dense.json` are preserved. The evaluation command reproduces the four optimized variants; the historical `--minilm` and `--dense` options print evaluations on the current corpus without overwriting the original results. With CPU threads limited to four, mean time per question after the first was approximately 0.09 s without the reranker and 0.46 s with it. Full reranking of all 30 cards was slower and reduced recall, so we apply it to the shortlist only. The local run used Sentence Transformers 5.7.0, ChromaDB 1.5.9, PyTorch 2.16.0, Transformers 5.27.1, Hugging Face Hub 2.8.0, NumPy 2.4.6 and scikit-learn 1.9.1. Full generation with the local Qwen model is scheduled for step 9.
-
-### Independent test of the frozen RAG V2
-
-We received 20 additional questions from Anaëlle, prepared separately with AI assistance after the V2 optimization. They are stored in `data/tactical/test_questions.tsv`, with 16 answerable, two ambiguous and two out-of-corpus questions. Before running retrieval we checked the annotations. Anaëlle chose to include both T05 and T12 as relevant for H02, because both an advancing full-back and a wide winger can provide width when the attackers occupy the centre. We froze the test annotations and recorded their SHA-256 before evaluation. All 20 annotations and 30 cards retain their provisional status. We did not change the RAG algorithm, model revisions, corpus, search vocabulary, threshold or development questions from commit `29fcc07`.
-
-| Metric | Development (38 questions) | Independent test (20 questions) |
-| --- | ---: | ---: |
-| Answerable questions | 30 | 16 |
-| Recall@3 (raw and filtered) | 78.3% | 62.5% |
-| Top-1 relevance (raw and filtered) | 56.7% | 62.5% |
-| Out-of-corpus rejected | 4/5 | 1/2 |
-| Ambiguous rejected | 0/3 | 0/2 |
-| Mean retrieval after first question (CPU, 4 threads) | 0.46 s | 0.46 s |
-
-We recovered the expected passage for ten of the sixteen answerable questions. In every successful case it was the first result. H02 has two expected passages and neither was retrieved. The macro Recall@3 is 62.5%; ten of seventeen expected passages were recovered in total. The threshold removed none of the relevant shortlisted passages. The first retrieval took 5.39 s, including the initial cross-encoder load; E5 and the index were loaded before timing. Mean retrieval time across all 20 questions was 0.70 s.
-
-| Question | Expected | Accepted passages | Error analysis |
-| --- | --- | --- | --- |
-| H01 | T03 | T15, T02, T06 | Retrieval miss. The task is centre-back cover behind a teammate who steps out. T02 describes build-up and the other cards address different roles. |
-| H02 | T05, T12 | T29, T19, T21 | Retrieval miss for both annotated roles. Switching play (T29) is a useful possible tactic, while the requested role can be supported by either T05 or T12. |
-| H04 | T07 | T19, T30, T14 | Retrieval miss. The 3-5-2 card gives partial formation context, but T07 explains the wing-back's attacking and defensive responsibilities. |
-| H08 | T12 | T02, T01, T15 | Retrieval miss. None of the returned cards describes an isolated, wide dribbling winger. |
-| H13 | T22 | T26, T15, T18 | Retrieval miss. The system confuses winning the ball high with other defensive and attacking actions. |
-| H15 | T27 | T29, T25, T26 | Retrieval miss. Switching play can support an attack, whereas counter-pressing and retreat concern the defensive transition. T27 covers the requested attacking transition. |
-| H17 | Ambiguous | T21, T14 | The request does not specify the tactical objective. These results cannot resolve the need for clarification. |
-| H18 | Ambiguous | T06, T09, T01 | The player's position and team context are missing. A clarification is needed. |
-| H19 | Out of corpus | T14, T01 | Coverage limitation and false acceptance: VAR rules are absent from our tactical cards. |
-| H20 | Out of corpus | None | Correct abstention: current competition results are outside our corpus. |
-
-The six answerable failures concern roles or principles already present in the corpus. The relevant cards were absent from the three shortlisted candidates, so the cross-encoder could not recover them. Our indicative target of approximately 80% Recall@3 was not reached on the new set. Top-1 relevance is slightly higher and latency remains comparable, but the sample is small and the annotations remain provisional. We freeze these test results. As a possible next experiment, we could rerank a moderately larger candidate pool before returning three results, using development questions and a distinct future test. Our previous development simulation of larger pools did not improve recall, so the correction requires evidence before adoption. The integrated dialogue must handle vague requests and questions about unavailable knowledge.
-
-We reproduce the frozen test with the existing venv and the downloaded model weights:
-
-```powershell
-$env:HF_HUB_OFFLINE = "1"
-$env:OMP_NUM_THREADS = "4"
-$env:MKL_NUM_THREADS = "4"
-.\venv\Scripts\python.exe -X utf8 -m src.evaluate_tactical_rag --test
-```
-
-The detailed results and annotation fingerprint are available in `results/tactical_test_v2.json`. The development and earlier result files remain separate. Any future optimization motivated by these observations requires new independent questions for an unbiased final evaluation.
-
-### Final shortlist comparison
-
-We tested whether a larger candidate pool could recover the missing relevant cards without changing our corpus, embeddings, lexical score, cross-encoder or cosine threshold. All comparisons use the same 38 development questions and return at most three passages. The 20 questions from our first independent V2 test are now exposed. We inspected their initial hybrid ranks for error diagnosis and did not use them to select a configuration. Their original test results are preserved.
-
-| Candidate pool | Final ranking | Recall@3 | Top-1 relevance | Out of corpus rejected | Ambiguous rejected | Mean warm CPU time |
-| ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| **3** | Cross-encoder (V2) | **78.3%** | **56.7%** | 4/5 | 0/3 | **0.32 s** |
-| 5 | Cross-encoder | 71.7% | 56.7% | 4/5 | 0/3 | 0.56 s |
-| 8 | Cross-encoder | 68.3% | 56.7% | 4/5 | 0/3 | 0.97 s |
-| 5 | Equal-weight hybrid and cross-encoder fusion | 75.0% | 53.3% | 4/5 | 0/3 | 0.62 s |
-
-Recall and Top-1 are identical before and after the threshold for each variant. We combined the two scores in the last trial by min-max scaling each within the five-candidate pool, then averaging them. This corresponds to a simple response to the observed reranking losses.
-
-| Configuration | Eliminated by hybrid shortlist | Eliminated by reranking | Eliminated by threshold | Expected IDs returned |
-| --- | ---: | ---: | ---: | ---: |
-| 3 candidates | 7 | 0 | 0 | 25 |
-| 5 candidates | 3 | 6 | 0 | 23 |
-| 8 candidates | 2 | 8 | 0 | 22 |
-| 5 candidates, score fusion | 3 | 5 | 0 | 24 |
-
-These are counts of the 32 expected IDs, with multiple relevant cards possible for one query. Recall@3 is calculated as the mean per-question recall. The expected cards missed by the V2 development shortlist occur at hybrid ranks 4 (Q07), 5 (Q05, Q11, Q22), 7 (the second relevant card for Q19), 25 (Q27), and 26 (Q23). No expected card occupies ranks 9 or 10, so we did not run a ten-candidate variant. A prior development simulation of larger pools also showed no improvement. On the exposed 20-question set, seven expected cards were lost at hybrid ranks 4, 5, 6, 10, 24 or 26; none of the relevant shortlisted cards was removed by the threshold.
-
-We retain the V2 three-candidate configuration. A wider pool brings additional relevant cards into the cross-encoder but also promotes competing passages. On development, none of the wider configurations recovers a new expected card in the final three compared with V2. They lower recall and increase latency. We consider the technical development of retrieval complete with these documented limitations. The historical independent Recall@3 remains 62.5%, below our indicative 80% target. At this stage, we identified human review, dialogue-level clarification, scope handling and end-to-end evaluation as remaining work. If the retrieval configuration changes in the future, a new independent test is necessary.
-
-Reproduce the shortlist comparison after downloading the models:
-
-```powershell
-$env:HF_HUB_OFFLINE = "1"
-$env:OMP_NUM_THREADS = "4"
-$env:MKL_NUM_THREADS = "4"
-.\venv\Scripts\python.exe -X utf8 -m src.evaluate_tactical_rag --shortlist
-```
-
-`results/tactical_shortlist_comparison.json` contains per-question scores, ranks, error stages, comparison timings and diagnosis of the exposed historical test. The V1, V2 development and first independent V2 test results remain in their original files.
-
-## Project files
+Le moteur applique les contraintes strictes puis classe les joueurs à l'aide de notes exprimées en percentiles et de pondérations. La recherche de similarité repose sur la similarité cosinus des attributs détaillés standardisés. Les modèles GMM identifient des tendances au sein de six familles de postes. Les conseils tactiques reposent sur une recherche documentaire hybride dans un corpus de 32 fiches relues, avec embeddings multilingues, ChromaDB et reclassement par cross-encoder. Streamlit présente les résultats et les visualisations. Les chiffres des joueurs et les scores viennent des données et des calculs du moteur. L'inférence fonctionne localement.
 
 ```text
-ScoutBot/
-  README.md
-  AGENTS.md, PROJECT_CONTEXT.md, ROADMAP.md
-  requirements.txt, requirements-llm.txt
-  artifacts/extraction_v2/      final adapter, fast tokenizer and inference configuration
-  src/
-    criteria_schema.py
-    extraction_pilot.py
-    extraction_training.py       frozen corpus loading and extraction scores
-    extraction_optimization.py   historical V2 inference and metrics
-    extraction_hybrid.py         final hybrid criteria extraction
-    extraction_hybrid_evaluation.py  comparative extraction and ranking evaluation
-    extraction_model.py          verified final adapter loader
-    recommender.py               filters, percentile ranking, similarity and comparison
-    dialogue.py                  one dialogue turn from coach message to answer
-    archetypes.py                GMM profiles by primary position group
-    tactical_rag.py              local tactical card indexing and retrieval
-    evaluate_tactical_rag.py     retrieval evaluation
-    data/
-      join_players.py
-      generate_extraction_train.py
-      generate_extraction_validation.py
-      generate_extraction_supplement.py
-      generate_hybrid_questions.py
-      extraction_review_corrections.py
-      check_extraction_dataset.py
-  data/
-    tactical/                    French tactical cards, search vocabulary and annotated coach questions
-    raw/                         original CSV sources
-    manual/                      confirmed identity matches
-    processed/                   player catalogue and unresolved join cases
-    training/extraction/
-      seeds_extraction.jsonl, train_synthetic.jsonl, pilot_validation.jsonl
-      incoming/                  source dialogues needed for provenance and reproduction
-      full/                      frozen datasets, manifest and summary reports
-        review/                  decisions, corrections and their original snapshots
-      supplement_v2.tsv, validation_attributes_v2.tsv
-      hybrid_development.tsv, hybrid_test.tsv
-  notebooks/02_qlora_extraction.ipynb   final QLoRA training and test evaluation (Colab)
-  notebooks/03_player_archetypes.ipynb  GMM exploration, selection, interpretation and PCA
-  notebooks/04_qlora_optimization.ipynb  historical V2 continuation and selection
-  notebooks/05_hybrid_extraction.ipynb   held-out hybrid evaluation
-  data/processed/archetypes.parquet     profile probabilities by player ID
-  results/archetypes_pca.png            PCA of the six position groups
-  results/pilot_20261215_173640/resultats.json
-  results/scoutbot_extraction_20261219_171459/
-  results/extraction_v2.json
-  results/extraction_hybrid.json
-  models/                        historical backups, downloaded base model and caches, ignored by Git
-  tests/                         schema, corpus, training, recommender and dialogue tests
+Coach -> extraction hybride Qwen + règles -> validation Pydantic
+      -> dialogue et critères actifs -> recommandation / similarité / comparaison
+                                    -> profils GMM et recherche tactique RAG
+      -> interface Streamlit et sources
 ```
 
-The venv, local course references and tool-managed runtime files stay outside our source-code submission. We keep the coordination files during development and prepare the final submission folder at the planned end-of-project review.
+### Structure du projet
 
-## Player data and contract
-
-We join EA SPORTS FC 25 scouting attributes with the local Transfermarkt data. The processed catalogue contains 804 matched players and 68 columns, covering 804 of the 806 selected players. Insigne and Laba remain in to_review.csv. The four raw CSV files and confirmed manual matches are retained for reproduction. Detailed source dates and join decisions remain in PROJECT_CONTEXT.md.
-
-We use primary Position, EA FC Team and market_value_ref_eur, the last valuation available by 27 September 2024. The newer market value is supplementary dated information. Missing values stay missing. EA FC ratings are scouting assessments, not measured match statistics, and market values are estimates rather than guaranteed transfer prices.
-
-Our five-field contract in src/criteria_schema.py is authoritative:
-
-| Field | Meaning |
+| Fichier ou dossier | Rôle |
 | --- | --- |
-| intent | recommend, similar, compare, refine, tactical_advice or out_of_scope |
-| filters | Strict supported conditions such as position, age, budget, foot, club and league |
-| preferences | Attributes, preferred foot, PlayStyles and tactical context |
-| players | Spoken player references, later resolved to catalogue player_id values |
-| clarify | A missing or ambiguous supported field |
+| `app.py` | Interface Streamlit |
+| `src/` | Dialogue, extraction hybride, recommandation, GMM et RAG |
+| `src/data/` | Jointure et préparation des données d'extraction |
+| `data/raw/`, `data/manual/`, `data/processed/` | Sources, corrections et catalogue de joueurs |
+| `data/training/extraction/` | Données d'entraînement et d'évaluation annotées |
+| `data/tactical/` | Corpus tactique, vocabulaire et questions d'évaluation |
+| `artifacts/extraction_v2/` | Adaptateur LoRA final, tokenizer et configuration |
+| `notebooks/` | Quatre notebooks exécutés avec leurs résultats |
+| `results/`, `results/functional/` | Évaluations techniques et campagnes fonctionnelles |
+| `reproduction/` | Archives originales nécessaires à la reproduction des expériences |
+| `licenses/` | Textes des licences déclarées des datasets |
 
-Pydantic v2 rejects wrong types and unknown fields. During refinement, an omitted field is retained, a value replaces it and explicit null removes it. We check contradictions after merging. Unknown or ambiguous names need clarification; we never choose an identity arbitrarily. Tactical roles and GMM profiles enrich the dialogue explanations. The recommendation score uses the previously defined criteria and weights.
+## Installation et lancement
 
-## Player archetypes
+Nous utilisons Python 3.11.9. Le projet est testé sous Windows, sur CPU (32 Go de RAM, Intel Core i7-1260P) et sur GPU NVIDIA (RTX 3050 Mobile, 6 Go de VRAM et 16 Go de RAM système). Ces configurations sont des exemples vérifiés. Une connexion Internet et plusieurs Go disponibles sur le disque sont nécessaires au premier lancement pour les dépendances et les modèles.
 
-We fit Gaussian Mixture Models independently on six primary position families in `players.parquet`. We standardize position-specific EA FC ratings relative to OVR within five groups. For wide attackers, we standardize three contrasts between crossing and finishing, defensive support and finishing, and pace and dribbling. This targeted optimization improved the stability of the two wide profiles during repeated subsampling. We compare one to five Gaussian components with tied, diagonal and full covariance structures using BIC, convergence and a minimum of ten assigned players per component. The eight retained profiles include two central midfield profiles and two wide attacker profiles. The other four position families each have a general profile. The wide group includes 93 attack-oriented players and 44 defensive-support players. The [notebook](notebooks/03_player_archetypes.ipynb) explains our choices and observed results, and our [PCA figure](results/archetypes_pca.png) shows the assignments.
-
-To regenerate the probability table and figure from the catalogue, run the following command at the repository root with the project venv.
+Téléchargez et décompressez le dépôt GitHub dans un dossier au chemin court (par exemple `C:\ScoutBot` sous Windows). Les caches Hugging Face utilisent des chemins longs, qui peuvent dépasser la limite de Windows. Ouvrez un terminal PowerShell dans le dossier contenant `app.py`. Installez [Python 3.11.9](https://www.python.org/downloads/release/python-3119/) si nécessaire.
 
 ```powershell
-.\venv\Scripts\python.exe -B -X utf8 -m src.archetypes
+py -3.11 --version
+py -3.11 -m venv venv
+.\venv\Scripts\python.exe -c "import sys; print(sys.executable, sys.version)"
 ```
 
-We store one row per player and possible component in `data/processed/archetypes.parquet`, with `player_id`, `position_group`, `cluster` (within the group), `archetype`, `probability` and `is_primary`. We can retrieve the distribution directly from a recommendation result using its `player_id`. The published reference configuration remains reproducible with `fit_groups(players, use_wide_contrasts=False)`.
+Vérifiez que la version affichée est bien 3.11.9. Choisissez ensuite l'installation PyTorch adaptée à votre ordinateur.
 
-```python
-from src.archetypes import load_archetypes, get_archetypes
+**CPU**
 
-profiles = load_archetypes()
-player_id = recommended.iloc[0]["player_id"]
-player_profiles = get_archetypes(player_id, profiles)
+```powershell
+.\venv\Scripts\python.exe -m pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu
+.\venv\Scripts\python.exe -m pip install -r requirements-llm.txt
 ```
 
-The `recommended` table is the result of `recommend_players`. We interpret the probabilities as posterior membership within the fitted model. A probability of one in a single-component group reflects the model structure. The profiles are descriptive, based on scouting assessments, and do not establish tactical roles or player quality. Future integration can use the labels and probability distribution for explanations. If the catalogue or features change, we review the retained components and their names before regenerating the output.
+**GPU NVIDIA** (configuration CUDA 13.2 testée sur l'ordinateur de Grégoire)
 
-## Frozen extraction dataset v1.0
+```powershell
+.\venv\Scripts\python.exe -m pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cu132
+.\venv\Scripts\python.exe -m pip install -r requirements-llm.txt
+$env:BNB_CUDA_VERSION="130"
+.\venv\Scripts\python.exe -c "import torch; print(torch.__version__, torch.cuda.is_available())"
+```
 
-We count annotated coach turns rather than conversations. Each JSONL line contains a complete dialogue with id, family_id, split, source and turns. Each turn stores the original or explicitly corrected coach wording and its target JSON. Only the current target is supervised; previous targets and supplied clarification replies form the context. We preserve omitted fields and explicit nulls. The pilot checks loss masking on the JSON completion and end token.
+Pour une autre configuration CUDA, consultez les [instructions d'installation de PyTorch](https://pytorch.org/get-started/locally/) et vérifiez la compatibilité avec bitsandbytes 0.49.2. La variable `BNB_CUDA_VERSION=130` concerne notre configuration CUDA 13.2. Elle doit être définie avant le lancement dans le même terminal. Le modèle Qwen utilise automatiquement CUDA si disponible (quantification NF4 en 4 bits) ou le CPU en float32. Les modèles de recherche tactique utilisent le CPU dans les deux cas.
 
-| Intent | Train | Validation | Test |
-| --- | ---: | ---: | ---: |
-| recommend | 600 | 60 | 75 |
-| similar | 350 | 40 | 50 |
-| compare | 300 | 40 | 50 |
-| refine | 450 | 60 | 65 |
-| tactical_advice | 150 | 20 | 30 |
-| out_of_scope | 150 | 20 | 30 |
-| Total | 2,000 | 240 | 300 |
+**Lancement**
 
-The test contains 40 human and 260 synthetic targets. We keep test_human.jsonl and test_synthetic.jsonl separately and also retain test.jsonl. We report the two scores separately and do not use test examples for training generation or tuning. Families and their paraphrases stay in one partition.
+```powershell
+.\venv\Scripts\python.exe -m pip check
+.\venv\Scripts\python.exe -B -X utf8 -m streamlit run app.py
+```
 
-The five datasets and their hashes are pinned by full/dataset_manifest.json. The final approver is Anaëlle Pollart. The initial review was collectively completed by Anaëlle and Grégoire. We reviewed stratified samples of 10% of synthetic train and 20% of synthetic validation and test, plus complex and corrected cases. The final 133 revised rows were personally approved by Anaëlle. The 436 versioned decisions are in full/review/decisions.jsonl, whose checksum is also pinned. We do not claim that all 2,540 rows were individually read. Batch acceptance is recorded in the manifest even when inherited per-row metadata still says pending individual review.
+Le catalogue, les probabilités GMM et l'adaptateur LoRA final sont inclus. Au premier lancement, ScoutBot télécharge les versions épinglées du modèle Qwen, des embeddings et du cross-encoder (environ 4 Go au total), puis construit l'index tactique. Les ressources sont enregistrées dans `models/`, exclu de Git. Aucun entraînement ni clé API n'est nécessaire pour lancer l'application. Après cette première préparation, vous pouvez relancer ScoutBot hors ligne.
 
-The generator scripts refuse to overwrite this frozen version. A future revision needs an explicitly agreed new version preserving v1.0. The checker verifies data without regenerating it. We retain three original snapshots under review/history because the correction tests replay the recorded patches against them. Old rendered review tables and redundant intermediate reports are no longer needed: decisions, corrections, snapshots and final reports preserve the evidence.
+```powershell
+$env:HF_HUB_OFFLINE="1"
+$env:TRANSFORMERS_OFFLINE="1"
+.\venv\Scripts\python.exe -B -X utf8 -m streamlit run app.py
+```
 
-## Generation, provenance and limits
+Nous avons conservé dans notre archive locale de développement la suite de 150 tests automatisés réussis lors de la validation de la version fonctionnelle gelée.
 
-Training preserves 68 existing targets and validation preserves 13. The original source dialogues in incoming/ and the pilot files are still used by the generators and tests. The two generation JSON reports record the seeds, source hashes and method. Corrections are applied from separate partition-specific patch files.
+## Résultats
 
-We used two explicitly authorised Codex contexts without conversation history: one could read only training examples, the other only validation examples, plus the shared schema and catalogue. Neither received test examples. Their files were separated by instructions in a shared workspace, not by an OS sandbox. The exact Codex model identity is unknown. The agents wrote separate French wording banks, with 280 training and 126 validation roots, combined by seeded Python sampling. These are parameterised formulations, not thousands of independent free-form human requests.
+| Évaluation | Résultats |
+| --- | --- |
+| Jointure des données | 804 joueurs sur 806 (99,75 %) |
+| Fine-tuning initial, 300 cibles de test historiques | Correspondance JSON exacte de 5,7 % à 33,3 % |
+| Extraction hybride, 50 questions de test tenues à part | 90 % de correspondance exacte, F1 des critères de 97,9 % |
+| Archétypes GMM | 8 profils dans 6 familles de postes pour 804 joueurs |
+| RAG | Recall@3 filtré de 78,3 % sur le développement et de 62,5 % sur le test indépendant historique |
+| Campagne fonctionnelle d'Anaëlle | 25/35 (71,4 %) initialement, 35/35 (100 %) au rejeu |
+| Campagne fonctionnelle de Grégoire | 8/20 (40 %) initialement, 19/20 (95 %) au rejeu, 1 partiel et aucun échec |
+| Tests automatisés | 150 réussis |
 
-Anaëlle supplied additional ChatGPT dialogues and synthetic test requests from separate conversations, reporting GPT-6.2. That model identity is user-reported. The human test requests were written by Anaëlle and Grégoire without AI wording assistance or reuse of training variants. Annotation and pre-review assistance are declared separately. The original intake attachment checksum is de263652bd7a3bd119be4e51bc4c0e81b6b481ad8936ff4be796e8a0e15e6bc2. The supplied synthetic test wording is preserved in incoming/test_synthetic_received.jsonl; its explicit revisions are logged in full/test_corrections.jsonl. Collective and final review evidence, including unchanged-context checks, is grouped in review/human_feedback_summary.json.
+Les résultats d'extraction et de recherche documentaire proviennent des configurations évaluées dans les notebooks et rapports historiques. Les taux après correction des campagnes fonctionnelles concernent les mêmes scénarios connus. Ils mesurent la correction des anomalies et ne permettent pas d'estimer la généralisation sur des demandes inédites. Nous avons vérifié 1 453 valeurs du catalogue et 111 scores lors de la campagne finale de Grégoire, sans écart relevé. Les 32 fiches tactiques sont validées humainement avec les réserves figurant dans le classeur final. Le rejeu des questions historiques du RAG avec le corpus enrichi donne les mêmes métriques filtrées.
 
-We preserve realistic catalogue values without guaranteeing a nonempty shortlist. We retained valid cross-position comparisons and unusual preferences as extraction tasks. Repeated short messages and parameterised wording remain limits. About 55.45% of training and 60.42% of validation targets belong to multi-turn dialogues. A lexical duplicate threshold cannot prove semantic independence. We have not measured final model quality yet.
+Sur l'ordinateur de Grégoire, le temps moyen sur 33 messages est passé de 8,47 à 6,67 secondes. Pour cinq questions communes, nous avons mesuré 57,8 secondes en moyenne sur le CPU d'Anaëlle et 7,18 secondes sur le GPU de Grégoire. Les versions et conditions de mesure diffèrent. Ces chiffres sont indicatifs.
 
-## First QLoRA trial
+Les notebooks et les résultats détaillés sont disponibles dans [`notebooks/`](notebooks/) et [`results/`](results/). Les deux classeurs dans [`results/functional/`](results/functional/) conservent les questions, critères, verdicts, résultats et mesures des campagnes de Grégoire. Les métadonnées des classeurs ont été nettoyées des chemins locaux. Les cellules et résultats restent identiques. La validation humaine définitive des verdicts et des passages tactiques a été confirmée par le binôme.
 
-Our early technical notebook `01_pilote_qlora.ipynb` is archived locally by Anaelle and its source remains in Git history. The real exported results are in `results/pilot_20261215_173640/resultats.json`. We used Qwen2.5-1.5B-Instruct at revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306, NF4 4-bit quantization with FP16 computation, LoRA rank 8 and alpha 16 on q_proj/v_proj. The Colab run used a Tesla T4, 50 training pairs, three validation targets, one epoch, batch size 1, gradient accumulation 4 and learning rate 0.0001.
+### Reproduction des expériences
 
-The run completed 13 optimizer steps in 45.3939 seconds. Average training loss was 0.812792; final validation loss was 1.374118. All 112 adapter tensors changed during training and matched exactly after saving and reloading. The saved adapter contains 1,089,536 parameters. We verified completion-only loss masking on every pair. The displayed last training loss, 1.188500, differs from the epoch average. Validation token accuracy, 0.701154, measures predictions with the correct preceding tokens and is not complete extraction accuracy.
+Les quatre notebooks sont conservés avec leurs cellules exécutées. Leur exécution n'est pas nécessaire pour utiliser ScoutBot. Pour reproduire les expériences historiques, utilisez un espace de travail séparé et les versions enregistrées dans les notebooks.
 
-| Metric on three validation targets | Before | After | Reloaded |
-| --- | ---: | ---: | ---: |
-| Schema-valid response | 1/3 | 1/3 | 1/3 |
-| Correct intent with valid schema | 1/3 | 1/3 | 1/3 |
-| Exact target JSON | 0/3 | 0/3 | 0/3 |
+- `02_qlora_extraction.ipynb` : entraînement QLoRA V1 (version historique `d3bde62b37fc0e5bf29b3e0b1e7d48196c6a8755`, disponible dans l'historique [GitHub du projet](https://github.com/GregoireALP/ST2CRS-2627PSA01-ScoutBotAI)).
+- `03_player_archetypes.ipynb` : construction et analyse des archétypes à partir du catalogue fourni.
+- `04_qlora_optimization.ipynb` : sous Colab GPU, fournir `reproduction/scoutbot_extraction_20261219_171459.zip`, `supplement_v2.tsv`, `validation_attributes_v2.tsv` et `src/extraction_optimization.py`.
+- `05_hybrid_extraction.ipynb` : sous Colab GPU, fournir `reproduction/scoutbot_optimization_20261219_184855_candidate_backup.zip` et extraire de `reproduction/scoutbot_hybrid_20261219_213116.zip` les deux TSV `hybrid_development.tsv` et `hybrid_test.tsv`, ainsi que les trois modules `extraction_optimization.py`, `extraction_hybrid.py` et `extraction_hybrid_evaluation.py`. Les notebooks 04 et 05 utilisent la révision historique `a4f690a4ae8f4fa348093ac69e2d78d54d85c834` accessible sur GitHub.
 
-All responses remained identical. We validated the technical training/save/reload chain, with no demonstrated extraction improvement. This small validation covers only recommend/refine and uses annotated previous turns. Colab versions and predictions are preserved in resultats.json. The notebook code matched commit 7934f5f93472bd63e9b292a61605a649e13956f1. Our original executed notebook and adapter archive remain outside Git with Anaëlle. Their SHA-256 values are c8b7122876c3d9b2a558720b82c40a67dddb6feebcdeefbcf5d5b174d684e293 and 9a6e9d0855aa8aca773ae7928e9aa0b276d273e9ce04b1602da41512245c7b75 respectively. The pilot weights remain local; the later final adapter has its own distribution folder.
+Les archives et modules historiques permettent de reproduire les expériences avec les empreintes exactes attendues. La version actuelle du module hybride contient les corrections fonctionnelles ultérieures. Les notebooks d'entraînement nécessitent un GPU CUDA et les bibliothèques épinglées dans leurs cellules d'installation. Le catalogue est fourni. La commande `python -m src.data.join_players` depuis le venv permet de reproduire la jointure à partir des quatre CSV et des corrections manuelles. Elle réécrit les fichiers traités et doit donc être utilisée dans une copie de travail.
 
-## Functional evaluation (step 11)
+### Limites
 
-Anaëlle validated our first functional campaign in Streamlit in Chrome on the real local models and catalogue. We evaluated 35 scenarios, 51 messages and 127 returned players. The initial complete success rate was **71.4%** (25/35), with seven partially successful scenarios and three failures.
+Les notes EA FC sont des évaluations de scouting et les valeurs Transfermarkt des estimations. Les postes secondaires sont admissibles et les pondérations peuvent favoriser un joueur moins performant sur une qualité isolée. Les profils GMM décrivent des tendances statistiques. La recherche de similarité peut retourner des joueurs assez éloignés de la référence. Le petit corpus tactique couvre un ensemble limité de situations et certains conseils restent généraux. Le temps de réponse dépend du matériel. La taille des campagnes fonctionnelles limite la portée des résultats.
 
-| Feature | Scenarios | Complete success | Partial success | Failure |
-|---|---:|---:|---:|---:|
-| Recommendation | 8 | 6 | 0 | 2 |
-| Multi-turn dialogue | 6 | 4 | 2 | 0 |
-| Similarity | 4 | 4 | 0 | 0 |
-| Comparison | 3 | 2 | 1 | 0 |
-| Tactical advice | 6 | 2 | 3 | 1 |
-| Clarification | 5 | 4 | 1 | 0 |
-| Other interactions | 3 | 3 | 0 | 0 |
-| Total | 35 | 25 | 7 | 3 |
+## Sources et licences
 
-The initial mean end-to-end response time reported by Anaëlle was about 54.6 s on her CPU machine. We kept the same Qwen model and inference configuration. Grégoire's later GPU measurements are documented below.
+- [EA SPORTS FC 25 Database, Ratings and Stats](https://www.kaggle.com/datasets/nyagami/ea-sports-fc-25-database-ratings-and-stats), publié par nyagami sur Kaggle. La métadonnée publique [du dataset](https://www.kaggle.com/api/v1/datasets/view/nyagami/ea-sports-fc-25-database-ratings-and-stats) indique [Apache 2.0](licenses/EAFC25-Apache-2.0.txt) pour la version 5 du 26 septembre 2024. Les données proviennent des évaluations EA Sports. La licence déclarée est celle du dataset publié par son auteur. Les droits sur les données sources d'EA Sports et la version exacte du fichier récupéré ne sont pas confirmés indépendamment.
+- [Transfermarkt datasets](https://github.com/dcaribou/transfermarkt-datasets), publié par dcaribou, avec licence [CC0 1.0](licenses/Transfermarkt-datasets-CC0-1.0.txt) affichée par le dépôt. Nous avons conservé les fichiers source utilisés pour reproduire nos résultats.
+- [Qwen2.5-1.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct/tree/989aa7980e4cf806f80c7fef2b1adb7bc71aa306), licence Apache 2.0 (licence incluse dans `artifacts/extraction_v2/LICENSE`).
+- [Multilingual E5-small](https://huggingface.co/intfloat/multilingual-e5-small), MIT.
+- [Cross-encoder mMARCO MiniLM](https://huggingface.co/cross-encoder/mmarco-mMiniLMv2-L12-H384-v1), Apache 2.0.
+- [Multilingual MiniLM](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2), Apache 2.0 (comparaison historique).
+- [Coaches' Voice](https://learning.coachesvoice.com/) et [FIFA Training Centre](https://www.fifatrainingcentre.com/). Les fiches tactiques sont des reformulations et chaque fiche contient son lien source dans `data/tactical/cards.tsv`.
 
-Our ten development corrections address explicit football synonyms and club aliases (R06/R08), strict and preferred foot refinements (M01), factual questions about previously selected players (M05), explicit comparison ratings (C02), tactical intent and evidence selection (T03-T06), and incompatible age or budget bounds (A05). We preserve the underlying recommendation and similarity computations and the GMM data. A minimum budget is still outside the ranking contract; we detect incompatible explicit budget bounds and ask for a valid maximum. In factual answers, the catalogue supplies the foot, estimated value, age, ratings and positions, and ambiguous references require clarification.
-
-We found that the existing tactical corpus already covers the missing concepts. The dialogue distinguishes attacking an opponent's low block from defending in a low block, and escaping pressure from pressing. If an explicitly recognized topic is missing from the original shortlist, we query its existing title and vocabulary and retain it only when the actual retrieval returns it above the historical threshold. We keep the original RAG settings and historical evaluations. The retrieved cards remain available in the Sources expander.
-
-We use technical regression tests, scripted extractors and local real-model checks to verify these corrections. Before the changes, all 135 regression tests passed (105.556 s). The final suite passed all 143 tests (134.440 s), including the real local tactical retrieval. The actual-model checks ran on Anaëlle's Intel Core i7-1260P CPU (16 logical processors) with the existing local resources in offline mode.
-
-We replayed the ten reported cases as technical checks in Chrome with the actual Qwen and RAG. All ten checks passed. The Bayern search returns the four eligible centre-backs, the strict left-foot refinement keeps all earlier conditions, and Laimer's recorded right foot and finishing rating of 69 are read from the catalogue. The Haaland/Mbappé comparison highlights finishing (96/94) and pace (88/97). The sources returned for loss of possession, Saka in a 4-2-3-1, attacks against a low block and runs behind the defence are respectively T25/T26, T18, T12/T05/T29 and T16. Incompatible age bounds request a correction, after which the other criteria are preserved. The real extraction turns in this check took about 40.5 to 79.7 seconds end to end; we did not perform a controlled latency comparison. These technical checks preceded the human-validated 35-scenario replay documented below.
-
-### Second functional evaluation and final corrections (23 December 2026)
-
-Anaëlle confirmed that all 35 original scenarios passed the second human-validated campaign (35/35, 100%). Grégoire then evaluated 20 new scenarios (33 messages) on commit `d8f597b`. The results below are the human-validated verdicts provided by the binôme, using criteria established before the questions. We keep the original workbook as the evaluation record.
-
-| Functionality | Scenarios | Complete | Partial | Failed |
-|---|---:|---:|---:|---:|
-| Recommendation | 5 | 2 | 1 | 2 |
-| Similarity | 3 | 2 | 0 | 1 |
-| Multi-turn dialogue | 4 | 2 | 0 | 2 |
-| Comparison | 2 | 0 | 1 | 1 |
-| Tactical advice | 4 | 0 | 2 | 2 |
-| Clarification and edge cases | 2 | 2 | 0 | 0 |
-| Total | 20 | 8 | 4 | 8 |
-
-Grégoire's complete success rate was 40%. His Alienware laptop (Intel Core 7 240H, RTX 3050 Laptop 6 GB, 16 GB RAM) ran Qwen with the existing 4-bit NF4 configuration on GPU and the retriever on CPU. The mean response time was 8.469 s (median 8.45 s) across 33 messages. Five shared questions measured separately averaged 6.982 s. These measurements were made on battery after model loading, with one observation per message. The two independent campaigns used different questions.
-
-The workbook reports 1,087 catalogue values, 96 scores and 84 comparison values checked without discrepancies. We address the vocabulary, selective filter removal, reference continuity, explicit comparison attributes and tactical coverage identified in the new campaign. We preserve the historical catalogue, ranking, GMM and extraction model results. The final replay results are documented below.
-
-We keep the recommendation weights and the eligibility of secondary positions. In R03, the coach's speed and dribbling requirements are correctly extracted, but the weighted score can favour players with a higher overall rating or a stronger second quality. In L01, the selection permits secondary positions, with the primary position breaking equal scores. We explain these limits in the interface and leave the evaluated ranking method intact. Similarity uses standardised detailed attributes, with age and budget as explicit filters. We report the observed range of similarities without introducing an unevaluated acceptance threshold.
-
-For the final tactical extension, we add concise weaknesses to each of the five formation cards (T17-T21), and add T31 and T32 about defensive corners. The new passages were prepared with AI assistance, checked against the existing formation references and FIFA Training Centre's [comparison of zonal and player marking](https://www.fifatrainingcentre.com/en/game/game-analysis/set-plays/corners/defending-corners-zonal-or-player-to-player.php) and [analysis of corner defence strategies](https://www.fifatrainingcentre.com/en/game/tournaments/fcwc/2025/team-analyses/set-plays-defending-corner-strategies.php). The new and updated passages initially had proposed review status. Their later human validation and qualifications are documented below. On the first run, `load_index()` rebuilds the ChromaDB collection for the 32-card fingerprint using the pinned models and frozen retrieval parameters. The original 30-card evaluation fingerprints and reports remain in Git history. The 38 development questions and 20 historical test questions remain unchanged.
-
-We replayed both exposed retrieval sets with the actual updated index and the original threshold and shortlist. The development filtered Recall@3 and Top-1 remained 78.3% and 56.7%, while the historical test remained at 62.5% for both metrics. No individual answerable question changed its filtered recall, and the out-of-scope and ambiguous rejection counts also remained identical. The new index fingerprint is `6cd35235fb493f7858d809e0bd3951a5a1c68a9fbf389fb2f7f521a41d38cb26`. This regression check uses exposed questions and provides no new held-out estimate. All 150 final automated tests passed (53.104 s), compared with 143 tests before the changes (92.652 s).
-
-We replayed 16 of Grégoire's scenarios (28 messages) in the actual Streamlit app in Chrome using the local CPU models, including all 12 partial or failed scenarios. R04/R05/S03, M01/M02, C01/C02 and T01-T04 passed the targeted technical checks. Bastoni ranks first for strength and distribution, the playmaker search retains CAM, and Ederson is resolved as Manchester City's goalkeeper using his explicit position. Age and league removal preserve the remaining search. The comparison shows Haaland/Kane finishing (96/95) and Alisson/Courtois reflexes (89/90) and kicking (85/76). The four tactical questions retrieve respectively T27/T24, T19, T28/T01/T02 and T31 with their linked sources. R03 reproduces Messi's historical 75.9/100 ranking score, illustrating the unchanged ranking limitation. M03 preserves the searched right-back position, age and budget around the similarity reference Yan Couto; M04 resumes the Barella search after its tactical turn and displays the actual similarity range of 24.3–57.9%; L02 displays 500,000 euros clearly and removes the absent reference from the recruitment card; R01 returns Bento and Lucas Perri as before. These checks guide development. The subsequent human-validated 20-scenario campaign is documented below.
-
-We also replayed a two-message variant on the final code in Chrome with a strict right-footed right-back search followed by a similar-player search with a left-foot preference. The role and €30m ceiling remained active, Carvajal became the reference and the strict foot filter was replaced by the preference. This brings the real technical check to 30 messages including the variant.
-
-### Final functional results (23 December 2026)
-
-Step 11 is complete. Anaëlle and Grégoire confirmed the human validation of their respective campaigns and the new tactical passages. We preserve the [original independent evaluation workbook](Evaluation_Independante_ScoutBot_Gregoire.xlsx), the [before-and-after workbook](Evaluation_Independante_ScoutBot_Gregoire_Avant_Apres.xlsx), the frozen initial scenarios, verdicts and raw timing records. The before-and-after workbook records the original version `d8f597b` and the corrected version `0f13247`. We checked that all 20 scenario IDs, questions, criteria and initial verdicts match the original workbook. The final workbook was preserved byte for byte, including its initial review fields, with the subsequent human confirmation recorded here and in the project journal.
-
-| Campaign | Scenarios | Initial complete successes | Complete successes after corrections | Final partial | Final failures |
-|---|---:|---:|---:|---:|---:|
-| Anaëlle | 35 | 25 (71.4%) | 35 (100%) | 0 | 0 |
-| Grégoire | 20 | 8 (40%) | 19 (95%) | 1 | 0 |
-
-Grégoire replayed the same 33 messages with the same criteria. Eleven scenarios improved, nine retained their verdict and none regressed. The detailed workbook reports 1,453 catalogue fields checked (1,267 player card values, 108 reference ratings and 78 comparison values) and 111 recommendation or similarity scores recalculated, with no discrepancy found. The only remaining partially successful scenario is R03, where three of the five suggested wingers have comparatively modest pace ratings despite the coach's speed priority.
-
-| Feature | Scenarios | Complete before | Complete after | Partial after | Failed after |
-|---|---:|---:|---:|---:|---:|
-| Recommendation | 5 | 2 | 4 | 1 | 0 |
-| Similarity | 3 | 2 | 3 | 0 | 0 |
-| Multi-turn dialogue | 4 | 2 | 4 | 0 | 0 |
-| Comparison | 2 | 0 | 2 | 0 | 0 |
-| Tactical advice | 4 | 0 | 4 | 0 | 0 |
-| Clarification and edge cases | 2 | 2 | 2 | 0 | 0 |
-| Total | 20 | 8 | 19 | 1 | 0 |
-
-The after-correction rates measure replays of known scenarios. They therefore provide evidence that the identified issues were addressed. Generalisation to unseen requests remains unmeasured by these replays. The initial independent evaluation was prepared before correction, and its historical verdicts are preserved. Each feature contains only two to five scenarios in Grégoire's campaign, with one run per message. The assistant conducting the replay knew the previous verdicts. The binôme subsequently validated the results. T01 and T03 satisfy the fixed criteria, although their advice remains general. Classifying both as partial under a stricter standard would yield 17/20 (85%). We retain the validated 19/20 under the original criteria.
-
-### End-to-end response times
-
-| Measurement | Messages | Anaëlle (CPU) | Grégoire before (GPU) | Grégoire after (GPU) |
-|---|---:|---:|---:|---:|
-| Anaëlle's initial campaign | 51 | 54.6 s | | |
-| Grégoire's independent campaign and replay | 33 each | | 8.47 s | 6.67 s |
-| Five shared questions | 5 each | 57.8 s | 6.98 s | 7.18 s |
-
-Grégoire's median for the 33 messages moved from 8.45 s to 6.57 s. The observed mean decreased by 1.79 s (about 21.2%). The five common questions are timing checks outside the success-rate calculation. The CPU mean was supplied by Anaëlle and the GPU values were recalculated from the workbook. The shared-question measurements use different project versions. The devices and inference modes also differ, so the timings are indicative end-to-end measurements under different conditions. A controlled hardware benchmark would require identical project versions and measurement conditions. The observed reduction in the campaign mean cannot be attributed solely to hardware or to a specific optimisation.
-
-Anaëlle used an Intel Core i7-1260P (16 logical processors), 32 GB RAM, Windows and Python 3.11.9, with Qwen inference on CPU in float32 and the tactical models on CPU. Grégoire used an Alienware 15 DA15260 with Intel Core 7 240H (10 cores, 16 threads), RTX 3050 Laptop GPU with 6 GB VRAM, 16 GB RAM, Windows 11 and Python 3.11.9. Qwen uses the same LoRA adapter with 4-bit NF4 double quantisation on CUDA. Embeddings and reranking run on CPU. The final GPU campaign ran on battery (34% to 27%). Grégoire measured from Enter to full Streamlit rendering, after model loading, with one measurement per message. Browser overhead, battery state, background applications and differing software revisions limit comparability.
-
-### Final tactical corpus review and accepted limitations
-
-The binôme approved the 32 tactical cards, including the five updated formation cards and two added defensive corner cards. The workbook's Validation RAG sheet assesses 19 new statements against their references: 15 consistent, four consistent with qualifications and zero contradicted. We keep the original `proposed_ai` metadata to preserve the evaluated corpus fingerprint, and record the subsequent human approval in our documentation. The four qualifications concern T17 (the transition risk is illustrated by an inverted winger and advancing full-back), T21 (rigidity is a tactical interpretation of aligned players), T31 (opponent-specific adjustments and the observed first-contact advantage of zonal marking in the FIFA 2025 sample need context), and T32 (the final coordination sentence is our tactical interpretation). T18 describes a requirement rather than a weakness in one sentence, T20 concerns the defensive transition specifically, and T21 repeats a midfield risk. The source of T32 mainly discusses zonal setups for first contact. T18, T21 and T32 were not displayed in the final functional campaign. All sources actually displayed in that campaign were accessible and relevant to their cards. We retain the historical RAG evaluations and the unchanged scores on the 32-card regression replay documented above.
-
-We accept the following remaining limits:
-
-- The recommendation score balances requested qualities and the overall rating using the evaluated weights. R03 illustrates how this can favour players with a lower pace rating when other qualities compensate. Secondary positions remain eligible, as shown by R05 and L01. Optional constraints such as age remain at the coach's discretion.
-- Cosine similarity on standardised scouting attributes can return low-scoring nearest profiles (S03 and M04). The range is visible, but our general caution is sometimes repetitive. No calibrated relevance threshold was evaluated.
-- Tactical replies are grounded in the small corpus. T01 and T03 identify relevant principles, with limited synthesis into a concrete collective plan. Some personalised advice repeats across players. Other tactical situations may remain outside coverage.
-- CPU inference remains slower in the observed configurations. The interface retains minor presentation issues: the score explanation is in the sidebar, near-zero GMM probabilities can leave an effectively invisible legend entry, radar graduations can overlap curves, and the GMM plot is small on mobile. No data errors or horizontal overflow were observed in the final campaign at 1440 × 900 and 375 × 812.
-- The functional campaigns are finite, and human relevance judgements depend on the given criteria. We keep the recorded limitations and the independent technical extraction and retrieval evaluations separate from the functional replay results.
-
-We reran the complete automated regression suite on `0f13247` after synchronising main. All **150 tests passed in 69.334 s** with Python 3.11.9 and local offline resources. No code, model, data, retrieval settings, ranking weights or historical evaluation reports were changed for this closure.
-
-## Handoff
-
-Steps 4 and 5 are complete. Anaëlle approved the held-out V2 hybrid results. Steps 9 and 10 integrate the final components into the dialogue and Streamlit interface. Step 11 is complete, with both functional replays and the 32-card review validated by the binôme. We now prepare the submission, report, slides and demonstration, including final code review, reproducibility, sources and licences, and the declaration of AI assistance. The technical pilot is archived locally, with its published report preserved. The four final notebooks contain their useful execution outputs. Further status and the handoff are kept in PROJECT_CONTEXT.md, section 14.
-
-We keep the official guidelines and course notebooks locally as references. The academic AI-generation protocol was confirmed by Anaëlle. We document assistance openly and keep provenance rather than claiming exclusive manual authorship.
+Nous avons utilisé une assistance IA pour la préparation de données synthétiques et de fiches tactiques, relues et validées humainement, ainsi que pour accompagner le développement. Les informations de provenance figurent dans les données et le rapport du projet.

@@ -241,3 +241,15 @@ __marimo__/
 # local model weights and archives
 models/
 *.zip
+
+# local project coordination and development archives
+/AGENTS.md
+/PROJECT_CONTEXT.md
+/ROADMAP.md
+/archives_locales/
+/.github/modernize/
+/tests/
+
+# exact archives required to reproduce the published notebooks
+!/reproduction/
+!/reproduction/*.zip
