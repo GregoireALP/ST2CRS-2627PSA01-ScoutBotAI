@@ -73,13 +73,21 @@ Au premier lancement, une connexion Internet permet de télécharger les modèle
 | --- | --- |
 | Jointure | 804/806 joueurs (99,75 %) |
 | QLoRA initial, 300 cibles historiques | Exact match JSON de 5,7 % à 33,3 % |
-| Extraction hybride, 50 questions tenues à part | Exact match 90 %, F1 des critères 97,9 % |
+| Extraction historique, 50 questions tenues à part | Règles 82 %, hybride 90 % d'exact match, F1 hybride 97,86 % |
+| Rejeu du post-traitement final, mêmes 50 sorties Qwen | Règles 78 %, hybride 86 % d'exact match, F1 hybride 97,25 % |
 | GMM | 8 profils, 6 familles de postes |
 | RAG historique, Recall@3 filtré | Développement de 58,3 % à 78,3 %, test indépendant 62,5 % |
+| Rejeu RAG final, 32 fiches validées | Recall@3 filtré 78,3 % (développement), 62,5 % (test) |
 | Évaluation Anaëlle, 35 scénarios | 71,4 % puis 100 % |
 | Évaluation Grégoire, 20 scénarios | 40 % puis 95 %, 1 partiel, 0 échec |
 
-Les taux fonctionnels après correction concernent le rejeu de scénarios connus. La campagne de Grégoire compte 11 scénarios améliorés, aucune régression de verdict et 1 453 valeurs du catalogue et 111 scores vérifiés sans écart. Les 150 tests automatisés ont réussi lors de la validation de la version fonctionnelle gelée. Le temps moyen de Grégoire passe de 8,47 à 6,67 s sur 33 messages. Sur cinq questions communes, les moyennes sont de 57,8 s sur CPU et 7,18 s sur GPU, mesurées sur des versions différentes. Les résultats scientifiques détaillés sont dans `results/` et les notebooks. Les évaluations fonctionnelles intégrales sont conservées localement par le binôme.
+Les taux fonctionnels après correction concernent le rejeu de scénarios connus. La campagne de Grégoire compte 11 scénarios améliorés, aucune régression de verdict et 1 453 valeurs du catalogue et 111 scores vérifiés sans écart. Le temps moyen de Grégoire passe de 8,47 à 6,67 s sur 33 messages. Sur cinq questions communes, les moyennes sont de 57,8 s sur CPU et 7,18 s sur GPU, mesurées sur des versions différentes. Les résultats scientifiques détaillés sont dans `results/` et les notebooks. Les deux classeurs finaux sont disponibles dans [`results/functional/`](results/functional/).
+
+Les 32 fiches tactiques, rédigées avec assistance IA, ont été validées par le binôme les 22 et 23 décembre 2026 avec les réserves indiquées dans `data/tactical/cards.tsv` et la feuille « Validation RAG » du classeur final de Grégoire. Les champs historiques de ce classeur précèdent la confirmation humaine ultérieure. Les 38 questions de développement et les 20 questions de test RAG conservent leur statut `proposed_ai`, en l'absence de validation humaine confirmée de leurs annotations.
+
+Le rejeu du RAG final utilise les mêmes questions et paramètres que l'évaluation historique (seuil 0,80, poids lexical 0,35, trois candidats). Les résultats détaillés sont sauvegardés séparément dans [`tactical_retrieval_final.json`](results/tactical_retrieval_final.json) et [`tactical_test_final.json`](results/tactical_test_final.json), avec l'empreinte du nouvel index et les 32 validations humaines. Les questions déjà exposées et leurs annotations provisoires limitent la portée de cette mesure.
+
+L'évaluation de l'extraction sur Colab T4 est conservée dans [`extraction_hybrid.json`](results/extraction_hybrid.json). Le [rejeu du code final](results/extraction_hybrid_final_replay.json) applique le post-traitement actuel aux mêmes 50 sorties brutes historiques. Deux cas auparavant exacts deviennent incorrects : HT018 ajoute la note de tir malgré une négation et HT044 omet la suppression du filtre championnat. Les nouvelles générations CPU ont été arrêtées après 21 questions à la demande du binôme. Elles sont archivées hors dépôt et exclues des métriques. Le score de 86 % mesure donc le rejeu du post-traitement, et aucune nouvelle mesure complète de l'inférence finale n'est revendiquée.
 
 Les notes EA FC sont des évaluations de scouting et les valeurs Transfermarkt des estimations au 27 septembre 2024. Les pondérations et l'admissibilité des postes secondaires influencent le classement. Certains profils similaires restent éloignés de leur référence. Les conseils couvrent un corpus limité et les campagnes fonctionnelles sont de taille modeste. Les réponses peuvent être lentes sur CPU.
 
